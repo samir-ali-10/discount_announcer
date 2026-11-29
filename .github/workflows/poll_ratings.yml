@@ -2,7 +2,7 @@ name: Poll Deal Ratings
 
 on:
   schedule:
-    # Every 5 minutes (GitHub Actions minimum useful cadence)
+    # Every 5 minutes — sync webhook votes (or listen briefly if webhook is not set)
     - cron: "*/5 * * * *"
   workflow_dispatch:
 
@@ -42,12 +42,15 @@ jobs:
       - name: Ensure data directory exists
         run: mkdir -p data
 
-      - name: Listen for rating clicks
+      - name: Collect ratings
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TELEGRAM_WEBHOOK_URL: ${{ secrets.TELEGRAM_WEBHOOK_URL }}
+          WEBHOOK_SYNC_SECRET: ${{ secrets.WEBHOOK_SYNC_SECRET }}
           PYTHONPATH: src
-        # Active listen window so clicks get a fast popup instead of looking broken.
+        # Instant UI comes from the Cloudflare webhook. This job only persists votes.
+        # If webhook secrets are missing, falls back to a short listen window.
         run: python -m discount_announcer poll-ratings --listen-seconds 240
 
       - name: Commit ratings if changed

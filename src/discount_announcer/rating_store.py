@@ -13,7 +13,7 @@ class RatingStore:
     """
     Persists thumbs-up / thumbs-down feedback for posted deals.
 
-    Stored now for a future AI personalization layer (not used for ranking yet).
+    Used by rule-based group preferences (and optional tiny AI refine).
     """
 
     def __init__(self, path: Path) -> None:
@@ -61,6 +61,7 @@ class RatingStore:
         image_url: str,
         chat_id: str,
         message_id: int | None = None,
+        current_price: float | None = None,
     ) -> str:
         ref = self.make_ref(product_id)
         self._data["ref_to_product"][ref] = product_id
@@ -80,6 +81,8 @@ class RatingStore:
                 "down": int(product.get("down") or 0),
             }
         )
+        if isinstance(current_price, (int, float)) and current_price > 0:
+            product["current_price"] = float(current_price)
         self._data["products"][product_id] = product
         self.save()
         return ref
@@ -119,8 +122,8 @@ class RatingStore:
             "rated_at": datetime.now(timezone.utc).isoformat(),
         }
         product_meta = dict(self._data["products"].get(product_id) or {})
-        for key in ("title", "category", "source", "product_url", "image_url"):
-            if product_meta.get(key):
+        for key in ("title", "category", "source", "product_url", "image_url", "current_price"):
+            if product_meta.get(key) is not None and product_meta.get(key) != "":
                 row[key] = product_meta[key]
 
         if existing_index is None:
@@ -166,3 +169,60 @@ class RatingStore:
                 [p for p, meta in self._data["products"].items() if (meta.get("up") or 0) + (meta.get("down") or 0) > 0]
             ),
         }
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "ratings": list(self._data["ratings"]),
+            "products": dict(self._data["products"]),
+            "ref_to_product": dict(self._data["ref_to_product"]),
+        }
+
+    def merge_from_dict(self, payload: dict[str, Any]) -> None:
+        """Merge ratings/products from webhook sync without wiping local refs."""
+        if not isinstance(payload, dict):
+            return
+        incoming_ratings = list(payload.get("ratings") or [])
+        by_key: dict[tuple[Any, Any], dict[str, Any]] = {}
+        for row in list(self._data["ratings"]) + incoming_ratings:
+            # Prefer the newest rated_at when the same user/product collides.
+            key = (row.get("product_id"), row.get("user_id"))
+            existing = by_key.get(key)
+            if existing is None or str(row.get("rated_at") or "") >= str(
+                existing.get("rated_at") or ""
+            ):
+                by_key[key] = row
+        self._data["ratings"] = list(by_key.values())
+
+        products = dict(self._data["products"])
+        for product_id, meta in dict(payload.get("products") or {}).items():
+            current = dict(products.get(product_id) or {})
+            incoming = dict(meta or {})
+            # Keep richer local title/url if remote is empty.
+            for field, value in incoming.items():
+                if value is None or value == "":
+                    continue
+                current[field] = value
+            products[product_id] = current
+
+        # Recompute aggregates from merged ratings.
+        for product_id, meta in products.items():
+            up = sum(
+                1
+                for item in self._data["ratings"]
+                if item.get("product_id") == product_id and item.get("rating") == "up"
+            )
+            down = sum(
+                1
+                for item in self._data["ratings"]
+                if item.get("product_id") == product_id and item.get("rating") == "down"
+            )
+            meta["up"] = up
+            meta["down"] = down
+            meta["score"] = up - down
+            products[product_id] = meta
+        self._data["products"] = products
+
+        refs = dict(self._data["ref_to_product"])
+        refs.update(dict(payload.get("ref_to_product") or {}))
+        self._data["ref_to_product"] = refs
+        self.save()

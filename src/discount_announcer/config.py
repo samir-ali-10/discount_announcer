@@ -35,9 +35,34 @@ class Settings:
         self.telegram_offset_path = Path(
             os.getenv("TELEGRAM_OFFSET_PATH", str(TELEGRAM_OFFSET_PATH))
         )
-        self.http_timeout = float(os.getenv("HTTP_TIMEOUT", "45"))
-        self.max_candidates_per_site = int(os.getenv("MAX_CANDIDATES_PER_SITE", "120"))
-        self.dedupe_history_size = int(os.getenv("DEDUPE_HISTORY_SIZE", "120"))
+        self.http_timeout = float(os.getenv("HTTP_TIMEOUT", "45") or "45")
+        self.max_candidates_per_site = int(
+            os.getenv("MAX_CANDIDATES_PER_SITE", "120") or "120"
+        )
+        self.dedupe_history_size = int(os.getenv("DEDUPE_HISTORY_SIZE", "120") or "120")
+        self.preferences_min_votes = int(
+            os.getenv("PREFERENCES_MIN_VOTES", "25") or "25"
+        )
+
+        # Optional tiny free-AI refinement (OFF by default — rule-based is primary).
+        self.openrouter_api_key = os.getenv("OPENROUTER_API_KEY", "").strip() or None
+        self.openrouter_model = (
+            os.getenv("OPENROUTER_MODEL", "").strip()
+            or "google/gemma-4-31b-it:free"
+        )
+        ai_flag = (os.getenv("PREFERENCE_AI_ENABLED", "") or "0").strip().lower()
+        self.preference_ai_enabled = ai_flag in {"1", "true", "yes", "on"}
+
+        # Instant thumbs UI via Telegram webhook (Cloudflare Worker).
+        self.telegram_webhook_url = os.getenv("TELEGRAM_WEBHOOK_URL", "").strip() or None
+        self.webhook_sync_secret = os.getenv("WEBHOOK_SYNC_SECRET", "").strip() or None
+        self.telegram_webhook_secret = (
+            os.getenv("TELEGRAM_WEBHOOK_SECRET", "").strip() or None
+        )
+
+    @property
+    def webhook_enabled(self) -> bool:
+        return bool(self.telegram_webhook_url and self.webhook_sync_secret)
 
 
 def get_settings() -> Settings:

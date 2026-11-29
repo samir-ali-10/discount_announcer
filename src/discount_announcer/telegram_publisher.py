@@ -10,6 +10,7 @@ import httpx
 
 from discount_announcer.models import RankedDeal
 from discount_announcer.rating_store import RatingStore
+from discount_announcer.webhook_client import register_products_remote
 
 logger = logging.getLogger(__name__)
 
@@ -200,6 +201,8 @@ def publish_category_picks(
     category: str,
     picks: list[RankedDeal],
     rating_store: RatingStore | None = None,
+    webhook_url: str | None = None,
+    webhook_sync_secret: str | None = None,
 ) -> list[str]:
     """Post a category header + up to 4 deal photos. Returns posted product IDs."""
     if not picks:
@@ -213,6 +216,7 @@ def publish_category_picks(
         disable_notification=False,
     )
     posted: list[str] = []
+    remote_products: list[dict] = []
     for index, ranked in enumerate(picks):
         try:
             product_ref = None
@@ -225,6 +229,7 @@ def publish_category_picks(
                     product_url=ranked.deal.product_url,
                     image_url=ranked.deal.image_url,
                     chat_id=chat_id,
+                    current_price=ranked.deal.current_price,
                 )
             body = send_deal_photo(
                 client,
@@ -235,9 +240,9 @@ def publish_category_picks(
                 disable_notification=True,
                 product_ref=product_ref,
             )
+            message = body.get("result") or {}
+            message_id = message.get("message_id")
             if rating_store is not None:
-                message = body.get("result") or {}
-                message_id = message.get("message_id")
                 rating_store.register_product(
                     product_id=ranked.deal.product_id,
                     title=ranked.deal.title,
@@ -247,6 +252,22 @@ def publish_category_picks(
                     image_url=ranked.deal.image_url,
                     chat_id=chat_id,
                     message_id=int(message_id) if message_id is not None else None,
+                    current_price=ranked.deal.current_price,
+                )
+            if product_ref:
+                remote_products.append(
+                    {
+                        "product_id": ranked.deal.product_id,
+                        "ref": product_ref,
+                        "title": ranked.deal.title,
+                        "category": category,
+                        "source": ranked.deal.source.value,
+                        "product_url": ranked.deal.product_url,
+                        "image_url": ranked.deal.image_url,
+                        "chat_id": chat_id,
+                        "message_id": int(message_id) if message_id is not None else None,
+                        "current_price": ranked.deal.current_price,
+                    }
                 )
             posted.append(ranked.deal.product_id)
         except Exception as exc:  # noqa: BLE001
@@ -258,4 +279,12 @@ def publish_category_picks(
             )
         if index < len(picks) - 1:
             time.sleep(1.0)
+
+    if remote_products and webhook_url and webhook_sync_secret:
+        register_products_remote(
+            client,
+            webhook_url=webhook_url,
+            sync_secret=webhook_sync_secret,
+            products=remote_products,
+        )
     return posted

@@ -43,10 +43,26 @@ jobs:
       - name: Ensure data directory exists
         run: mkdir -p data
 
+      - name: Sync ratings from instant webhook
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TELEGRAM_WEBHOOK_URL: ${{ secrets.TELEGRAM_WEBHOOK_URL }}
+          WEBHOOK_SYNC_SECRET: ${{ secrets.WEBHOOK_SYNC_SECRET }}
+          PYTHONPATH: src
+        # No-ops when webhook secrets are unset; otherwise pulls instant votes first.
+        run: python -m discount_announcer poll-ratings
+
       - name: Run discount announcer
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TELEGRAM_WEBHOOK_URL: ${{ secrets.TELEGRAM_WEBHOOK_URL }}
+          WEBHOOK_SYNC_SECRET: ${{ secrets.WEBHOOK_SYNC_SECRET }}
+          PREFERENCES_MIN_VOTES: ${{ vars.PREFERENCES_MIN_VOTES }}
+          PREFERENCE_AI_ENABLED: ${{ vars.PREFERENCE_AI_ENABLED }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          OPENROUTER_MODEL: ${{ vars.OPENROUTER_MODEL }}
           PYTHONPATH: src
         run: python -m discount_announcer
 
@@ -63,13 +79,15 @@ jobs:
             git push
           fi
 
-      - name: Listen for thumbs up/down (instant feedback window)
+      - name: Collect / sync thumbs
         if: success()
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TELEGRAM_WEBHOOK_URL: ${{ secrets.TELEGRAM_WEBHOOK_URL }}
+          WEBHOOK_SYNC_SECRET: ${{ secrets.WEBHOOK_SYNC_SECRET }}
           PYTHONPATH: src
-        # Keep listening so button clicks get an immediate Telegram popup.
+        # With webhook secrets set: sync only. Without: listen 15m for instant popups.
         run: python -m discount_announcer poll-ratings --listen-seconds 900
 
       - name: Commit collected ratings

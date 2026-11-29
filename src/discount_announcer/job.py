@@ -12,6 +12,13 @@ from discount_announcer.dedupe import DedupeStore
 from discount_announcer.filters import exclude_womens_categories
 from discount_announcer.http_client import build_client
 from discount_announcer.models import ProductDeal, RankedDeal, SourceSite
+from discount_announcer.preferences import (
+    GroupPreferences,
+    apply_preferences,
+    build_group_preferences,
+    filter_categories_for_posting,
+)
+from discount_announcer.preferences_ai import maybe_refine_preferences_with_ai
 from discount_announcer.ranker import pick_top_n, rank_deals
 from discount_announcer.rating_store import RatingStore
 from discount_announcer.telegram_publisher import publish_category_picks, send_text_message
@@ -112,26 +119,40 @@ def select_category_winners(
     *,
     exclude_ids: set[str] | None = None,
     top_n: int = TOP_PER_CATEGORY,
+    prefs: GroupPreferences | None = None,
+    categories: list[str] | None = None,
 ) -> dict[str, list[RankedDeal]]:
     """
     Build exactly top_n deals for every category when enough candidates exist.
 
     Uses category matches first, then fills from the best remaining Amazon EG /
     Noon EG deals so sparse categories still get 4 posts.
+    When group preferences are active, muted categories are skipped and ranking
+    is reordered toward liked styles.
     """
     exclude_ids = set(exclude_ids or set())
+    prefs = prefs or GroupPreferences(enabled=False, total_votes=0)
+    categories = categories or list(CATEGORY_ORDER)
     if not deals:
         return {}
 
     grouped = group_by_category(deals)
-    global_ranked = rank_deals(deals)
+    global_ranked = apply_preferences(
+        rank_deals(deals),
+        category="Other",
+        prefs=prefs,
+    )
     winners: dict[str, list[RankedDeal]] = {}
 
     tentative: dict[str, list[RankedDeal]] = {}
     reserved: set[str] = set()
-    for category in CATEGORY_ORDER:
+    for category in categories:
         bucket = grouped.get(category) or []
-        ranked = rank_deals(bucket) if bucket else []
+        ranked = apply_preferences(
+            rank_deals(bucket) if bucket else [],
+            category=category,
+            prefs=prefs,
+        )
         picks = pick_top_n(
             ranked,
             n=top_n,
@@ -149,7 +170,7 @@ def select_category_winners(
         reserved.update(item.deal.product_id for item in deduped)
 
     used: set[str] = set()
-    for category in CATEGORY_ORDER:
+    for category in categories:
         natural = tentative.get(category) or []
         filled = _fill_to_exact(
             natural,
@@ -198,10 +219,26 @@ def run_once(settings: Settings | None = None, *, notify_on_empty: bool = True) 
         len(collection.deals),
     )
 
+    prefs = build_group_preferences(
+        rating_store.as_dict(),
+        min_votes=settings.preferences_min_votes,
+    )
+    with build_client(timeout=settings.http_timeout) as client:
+        prefs = maybe_refine_preferences_with_ai(
+            prefs,
+            api_key=settings.openrouter_api_key,
+            enabled=settings.preference_ai_enabled,
+            model=settings.openrouter_model,
+            client=client,
+        )
+
+    post_categories = filter_categories_for_posting(CATEGORY_ORDER, prefs)
     winners = select_category_winners(
         filtered,
         exclude_ids=store.recent_ids(),
         top_n=TOP_PER_CATEGORY,
+        prefs=prefs,
+        categories=post_categories,
     )
     total_posts = sum(len(items) for items in winners.values())
 
@@ -230,7 +267,8 @@ def run_once(settings: Settings | None = None, *, notify_on_empty: bool = True) 
         header = (
             f"Discount roundup: exactly {TOP_PER_CATEGORY} deals "
             f"per category ({total_posts} products)\n"
-            f"Tap 👍 / 👎 on each deal to rate it."
+            f"{prefs.summary_line()}\n"
+            f"Tap 👍 / 👎 — feedback is instant."
         )
 
         posted_ids: list[str] = []
@@ -241,7 +279,7 @@ def run_once(settings: Settings | None = None, *, notify_on_empty: bool = True) 
                 chat_id=settings.telegram_chat_id,
                 text=header,
             )
-            for category in CATEGORY_ORDER:
+            for category in post_categories:
                 picks = winners.get(category) or []
                 if not picks:
                     continue
@@ -252,6 +290,8 @@ def run_once(settings: Settings | None = None, *, notify_on_empty: bool = True) 
                     category=category,
                     picks=picks,
                     rating_store=rating_store,
+                    webhook_url=settings.telegram_webhook_url,
+                    webhook_sync_secret=settings.webhook_sync_secret,
                 )
                 posted_ids.extend(ids)
                 # Stay under Telegram group flood limits (~20 msg/min).

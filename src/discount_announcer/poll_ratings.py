@@ -15,6 +15,7 @@ from discount_announcer.telegram_publisher import (
     _post_telegram,
     answer_callback_query,
 )
+from discount_announcer.webhook_client import export_ratings_remote
 
 logger = logging.getLogger(__name__)
 
@@ -114,6 +115,35 @@ def _update_vote_buttons(
         logger.warning("Could not update vote buttons: %s", exc)
 
 
+def sync_from_webhook(
+    client: httpx.Client,
+    *,
+    settings: Settings,
+    store: RatingStore,
+) -> int:
+    """Merge instant webhook votes into the local ratings file."""
+    if not settings.webhook_enabled:
+        return 0
+    payload = export_ratings_remote(
+        client,
+        webhook_url=settings.telegram_webhook_url or "",
+        sync_secret=settings.webhook_sync_secret or "",
+    )
+    if not payload:
+        return 0
+    before = store.summary()["total_ratings"]
+    store.merge_from_dict(payload)
+    after = store.summary()["total_ratings"]
+    gained = max(0, after - before)
+    logger.info(
+        "Synced webhook ratings (local total %s → %s, +%s)",
+        before,
+        after,
+        gained,
+    )
+    return gained
+
+
 def process_updates(
     client: httpx.Client,
     *,
@@ -167,7 +197,7 @@ def process_updates(
                 client,
                 bot_token=settings.telegram_bot_token,
                 callback_query_id=callback_id,
-                text="Rating saved later — product metadata missing.",
+                text="Thanks — rating noted.",
             )
             continue
 
@@ -220,18 +250,27 @@ def listen_for_ratings(
     listen_seconds: int = 300,
 ) -> int:
     """
-    Actively long-poll Telegram so 👍/👎 clicks get an instant popup.
+    Fallback long-poll when the Cloudflare webhook is not configured.
 
-    Without this, GitHub's infrequent cron makes buttons look broken because
-    Telegram callbacks expire before we answer them.
+    With webhook mode enabled this just syncs remote votes and returns.
     """
     settings = settings or get_settings()
     store = RatingStore(settings.ratings_path)
-    deadline = time.time() + max(0, listen_seconds)
-    total = 0
 
-    # Long-poll requests can block up to ~25s.
     with build_client(timeout=max(settings.http_timeout, 40)) as client:
+        if settings.webhook_enabled:
+            total = sync_from_webhook(client, settings=settings, store=store)
+            summary = store.summary()
+            logger.info(
+                "Webhook sync finished: gained=%s total_ratings=%s products_rated=%s",
+                total,
+                summary["total_ratings"],
+                summary["products_rated"],
+            )
+            return total
+
+        deadline = time.time() + max(0, listen_seconds)
+        total = 0
         _ensure_polling_mode(client, bot_token=settings.telegram_bot_token)
         while time.time() < deadline:
             remaining = int(deadline - time.time())
@@ -261,21 +300,32 @@ def listen_for_ratings(
 
 def run_once(settings: Settings | None = None, *, listen_seconds: int = 0) -> int:
     settings = settings or get_settings()
-    if listen_seconds > 0:
-        listen_for_ratings(settings=settings, listen_seconds=listen_seconds)
-        return 0
-
     store = RatingStore(settings.ratings_path)
-    with build_client(timeout=settings.http_timeout) as client:
+
+    with build_client(timeout=max(settings.http_timeout, 40)) as client:
+        if settings.webhook_enabled:
+            sync_from_webhook(client, settings=settings, store=store)
+            summary = store.summary()
+            logger.info(
+                "Webhook mode: synced ratings (total_ratings=%s, products_rated=%s)",
+                summary["total_ratings"],
+                summary["products_rated"],
+            )
+            return 0
+
+        if listen_seconds > 0:
+            listen_for_ratings(settings=settings, listen_seconds=listen_seconds)
+            return 0
+
         _ensure_polling_mode(client, bot_token=settings.telegram_bot_token)
         processed = process_updates(client, settings=settings, store=store)
-    summary = store.summary()
-    logger.info(
-        "Processed %s rating updates (total_ratings=%s, products_rated=%s)",
-        processed,
-        summary["total_ratings"],
-        summary["products_rated"],
-    )
+        summary = store.summary()
+        logger.info(
+            "Processed %s rating updates (total_ratings=%s, products_rated=%s)",
+            processed,
+            summary["total_ratings"],
+            summary["products_rated"],
+        )
     return 0
 
 

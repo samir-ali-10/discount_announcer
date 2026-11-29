@@ -1,0 +1,9 @@
+name = "discount-announcer-ratings"
+main = "worker.js"
+compatibility_date = "2024-11-01"
+
+# Create once: wrangler kv namespace create RATINGS
+# Then paste the id below.
+[[kv_namespaces]]
+binding = "RATINGS"
+id = "6b0ab8dbe8be496b9de4e7133b9925ea"
