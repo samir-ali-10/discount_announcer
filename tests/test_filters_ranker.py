@@ -69,3 +69,18 @@ def test_pick_top_n_skips_recent_ids():
     picks = pick_top_n(ranked, n=4, exclude_ids={top_id})
     assert len(picks) == 4
     assert all(item.deal.product_id != top_id for item in picks)
+
+
+def test_pick_top_n_backfills_when_most_ids_were_posted():
+    deals = [
+        _deal(product_id="a", current_price=40, original_price=100),
+        _deal(product_id="b", current_price=50, original_price=100),
+        _deal(product_id="c", current_price=60, original_price=100),
+        _deal(product_id="d", current_price=70, original_price=100),
+    ]
+    ranked = rank_deals(deals)
+    # Pretend almost everything was already posted — still must return 4.
+    exclude = {item.deal.product_id for item in ranked[:3]}
+    picks = pick_top_n(ranked, n=4, exclude_ids=exclude)
+    assert len(picks) == 4
+

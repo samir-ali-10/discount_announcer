@@ -128,18 +128,36 @@ def select_category_winners(
     global_ranked = rank_deals(deals)
     winners: dict[str, list[RankedDeal]] = {}
 
-    # Pass 1: natural category matches only (may be < top_n).
+    # Pass 1: natural category matches.
+    # exclude_ids are a soft preference (avoid reposts when possible).
+    # reserved only prevents the same product appearing in two categories.
     tentative: dict[str, list[RankedDeal]] = {}
-    reserved: set[str] = set(exclude_ids)
+    reserved: set[str] = set()
     for category in CATEGORY_ORDER:
         bucket = grouped.get(category) or []
         ranked = rank_deals(bucket) if bucket else []
-        picks = pick_top_n(ranked, n=top_n, exclude_ids=reserved)
-        tentative[category] = picks
-        reserved.update(item.deal.product_id for item in picks)
+        # Prefer not-recent deals, but still avoid IDs already reserved this run.
+        picks = pick_top_n(
+            ranked,
+            n=top_n,
+            exclude_ids=exclude_ids | reserved,
+        )
+        # If soft exclude removed too much, pick_top_n already backfills.
+        # Still ensure we don't reuse IDs reserved earlier in this run.
+        deduped = [p for p in picks if p.deal.product_id not in reserved]
+        if len(deduped) < len(picks):
+            deduped = _fill_to_exact(
+                deduped,
+                ranked,
+                top_n=top_n,
+                used_ids=reserved,
+            )
+        tentative[category] = deduped
+        reserved.update(item.deal.product_id for item in deduped)
 
     # Pass 2: fill every category to exactly top_n from unused global deals.
-    used: set[str] = set(exclude_ids)
+    # Do NOT carry exclude_ids here — reposts are allowed if needed for a full slate.
+    used: set[str] = set()
     for category in CATEGORY_ORDER:
         natural = tentative.get(category) or []
         filled = _fill_to_exact(

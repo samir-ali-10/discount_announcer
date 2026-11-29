@@ -55,20 +55,37 @@ def pick_top_n(
     n: int = 4,
     exclude_ids: set[str] | None = None,
 ) -> list[RankedDeal]:
-    """Pick up to n highest-ranked deals, skipping recently posted IDs when possible."""
+    """
+    Pick n highest-ranked deals.
+
+    Recently posted IDs are skipped when possible, but if that would leave
+    fewer than n results we fall back to them so every category can still
+    reach a full slate.
+    """
     if n <= 0 or not ranked:
         return []
 
     exclude_ids = exclude_ids or set()
     selected: list[RankedDeal] = []
+    selected_ids: set[str] = set()
+
     for item in ranked:
-        if item.deal.product_id in exclude_ids:
+        product_id = item.deal.product_id
+        if product_id in exclude_ids or product_id in selected_ids:
             continue
         selected.append(item)
+        selected_ids.add(product_id)
         if len(selected) >= n:
             return selected
 
-    # If exclusions wiped the list, fall back to top-N ignoring dedupe.
-    if not selected:
-        return ranked[:n]
+    # Not enough fresh deals — allow previously posted ones to fill the slate.
+    for item in ranked:
+        product_id = item.deal.product_id
+        if product_id in selected_ids:
+            continue
+        selected.append(item)
+        selected_ids.add(product_id)
+        if len(selected) >= n:
+            break
+
     return selected
