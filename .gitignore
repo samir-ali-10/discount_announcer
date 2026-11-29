@@ -7,7 +7,6 @@ __pycache__/
 .pytest_cache/
 .mypy_cache/
 data/posted_ids.json
-data/telegram_offset.json
 _*.txt
 _*.json
 *.log

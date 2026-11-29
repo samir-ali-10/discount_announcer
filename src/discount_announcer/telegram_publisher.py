@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 import logging
 import time
 from html import escape
@@ -9,8 +8,6 @@ from typing import Any
 import httpx
 
 from discount_announcer.models import RankedDeal
-from discount_announcer.rating_store import RatingStore
-from discount_announcer.webhook_client import register_products_remote
 
 logger = logging.getLogger(__name__)
 
@@ -63,7 +60,6 @@ def _post_telegram(
                 continue
             body = response.json()
             if not body.get("ok"):
-                # Flood control sometimes comes as ok=false with retry_after.
                 params = body.get("parameters") or {}
                 if "retry_after" in params and attempt < max_retries - 1:
                     retry_after = int(params.get("retry_after") or 3)
@@ -83,19 +79,6 @@ def _post_telegram(
         logging.getLogger("httpx").setLevel(previous_level)
 
 
-def rating_keyboard(product_ref: str) -> str:
-    return json.dumps(
-        {
-            "inline_keyboard": [
-                [
-                    {"text": "👍", "callback_data": f"r:1:{product_ref}"},
-                    {"text": "👎", "callback_data": f"r:0:{product_ref}"},
-                ]
-            ]
-        }
-    )
-
-
 def format_caption(ranked: RankedDeal, *, category: str | None = None) -> str:
     deal = ranked.deal
     pct = int(round(ranked.discount_pct * 100))
@@ -112,8 +95,7 @@ def format_caption(ranked: RankedDeal, *, category: str | None = None) -> str:
         f"Discount: {pct}% off · Save ~{savings} EGP\n"
         f"Now: {deal.current_price:,.0f} EGP "
         f"(was {deal.original_price:,.0f} EGP)\n"
-        f'<a href="{url}">Open product</a>\n'
-        f"Rate this deal:"
+        f'<a href="{url}">Open product</a>'
     )
 
 
@@ -125,7 +107,6 @@ def send_deal_photo(
     ranked: RankedDeal,
     category: str | None = None,
     disable_notification: bool = False,
-    product_ref: str | None = None,
 ) -> dict:
     caption = format_caption(ranked, category=category)
     payload: dict[str, Any] = {
@@ -135,8 +116,6 @@ def send_deal_photo(
         "parse_mode": "HTML",
         "disable_notification": disable_notification,
     }
-    if product_ref:
-        payload["reply_markup"] = rating_keyboard(product_ref)
 
     logger.info(
         "Posting %s (%s) from %s",
@@ -174,25 +153,6 @@ def send_text_message(
     )
 
 
-def answer_callback_query(
-    client: httpx.Client,
-    *,
-    bot_token: str,
-    callback_query_id: str,
-    text: str,
-) -> dict:
-    return _post_telegram(
-        client,
-        bot_token=bot_token,
-        method="answerCallbackQuery",
-        payload={
-            "callback_query_id": callback_query_id,
-            "text": text,
-            "show_alert": False,
-        },
-    )
-
-
 def publish_category_picks(
     client: httpx.Client,
     *,
@@ -200,9 +160,6 @@ def publish_category_picks(
     chat_id: str,
     category: str,
     picks: list[RankedDeal],
-    rating_store: RatingStore | None = None,
-    webhook_url: str | None = None,
-    webhook_sync_secret: str | None = None,
 ) -> list[str]:
     """Post a category header + up to 4 deal photos. Returns posted product IDs."""
     if not picks:
@@ -216,59 +173,16 @@ def publish_category_picks(
         disable_notification=False,
     )
     posted: list[str] = []
-    remote_products: list[dict] = []
     for index, ranked in enumerate(picks):
         try:
-            product_ref = None
-            if rating_store is not None:
-                product_ref = rating_store.register_product(
-                    product_id=ranked.deal.product_id,
-                    title=ranked.deal.title,
-                    category=category,
-                    source=ranked.deal.source.value,
-                    product_url=ranked.deal.product_url,
-                    image_url=ranked.deal.image_url,
-                    chat_id=chat_id,
-                    current_price=ranked.deal.current_price,
-                )
-            body = send_deal_photo(
+            send_deal_photo(
                 client,
                 bot_token=bot_token,
                 chat_id=chat_id,
                 ranked=ranked,
                 category=category,
                 disable_notification=True,
-                product_ref=product_ref,
             )
-            message = body.get("result") or {}
-            message_id = message.get("message_id")
-            if rating_store is not None:
-                rating_store.register_product(
-                    product_id=ranked.deal.product_id,
-                    title=ranked.deal.title,
-                    category=category,
-                    source=ranked.deal.source.value,
-                    product_url=ranked.deal.product_url,
-                    image_url=ranked.deal.image_url,
-                    chat_id=chat_id,
-                    message_id=int(message_id) if message_id is not None else None,
-                    current_price=ranked.deal.current_price,
-                )
-            if product_ref:
-                remote_products.append(
-                    {
-                        "product_id": ranked.deal.product_id,
-                        "ref": product_ref,
-                        "title": ranked.deal.title,
-                        "category": category,
-                        "source": ranked.deal.source.value,
-                        "product_url": ranked.deal.product_url,
-                        "image_url": ranked.deal.image_url,
-                        "chat_id": chat_id,
-                        "message_id": int(message_id) if message_id is not None else None,
-                        "current_price": ranked.deal.current_price,
-                    }
-                )
             posted.append(ranked.deal.product_id)
         except Exception as exc:  # noqa: BLE001
             logger.exception(
@@ -279,12 +193,4 @@ def publish_category_picks(
             )
         if index < len(picks) - 1:
             time.sleep(1.0)
-
-    if remote_products and webhook_url and webhook_sync_secret:
-        register_products_remote(
-            client,
-            webhook_url=webhook_url,
-            sync_secret=webhook_sync_secret,
-            products=remote_products,
-        )
     return posted
