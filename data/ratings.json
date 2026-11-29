@@ -67,9 +67,11 @@
       "product_url": "https://www.amazon.eg/HONOR-Bundle-Active-Black-warranty/dp/B0GCJ8532H",
       "image_url": "https://m.media-amazon.com/images/I/61MxXccfyRL.jpg",
       "chat_id": "-1005789055935",
-      "last_message_id": 126,
+      "last_message_id": 154,
       "up": 0,
-      "down": 0
+      "down": 0,
+      "score": 0,
+      "current_price": 59999.0
     },
     "amazon:B0HGBFZTS2": {
       "product_id": "amazon:B0HGBFZTS2",
@@ -82,7 +84,8 @@
       "chat_id": "-1005789055935",
       "last_message_id": 127,
       "up": 0,
-      "down": 0
+      "down": 0,
+      "score": 0
     },
     "amazon:B08N4HFCJ4": {
       "product_id": "amazon:B08N4HFCJ4",
@@ -95,7 +98,8 @@
       "chat_id": "-1005789055935",
       "last_message_id": 128,
       "up": 0,
-      "down": 0
+      "down": 0,
+      "score": 0
     },
     "amazon:B0FS7YYYVM": {
       "product_id": "amazon:B0FS7YYYVM",
@@ -106,9 +110,11 @@
       "product_url": "https://www.amazon.eg/HONOR-Smartphone-5260mAh-Battery-Display/dp/B0FS7YYYVM",
       "image_url": "https://m.media-amazon.com/images/I/61exS6m4ZGL.jpg",
       "chat_id": "-1005789055935",
-      "last_message_id": 129,
+      "last_message_id": 157,
       "up": 0,
-      "down": 0
+      "down": 0,
+      "score": 0,
+      "current_price": 8199.0
     },
     "amazon:B0GWK7YT3Z": {
       "product_id": "amazon:B0GWK7YT3Z",
@@ -121,7 +127,8 @@
       "chat_id": "-1005789055935",
       "last_message_id": 131,
       "up": 0,
-      "down": 0
+      "down": 0,
+      "score": 0
     },
     "amazon:B0GWK4B45N": {
       "product_id": "amazon:B0GWK4B45N",
@@ -132,9 +139,11 @@
       "product_url": "https://www.amazon.eg/Samsung-Processor-Upscaling-Q-Symphony-UA75U8000HUXEG/dp/B0GWK4B45N",
       "image_url": "https://m.media-amazon.com/images/I/61GRF--5GSL.jpg",
       "chat_id": "-1005789055935",
-      "last_message_id": 132,
+      "last_message_id": 160,
       "up": 0,
-      "down": 0
+      "down": 0,
+      "score": 0,
+      "current_price": 35999.0
     },
     "amazon:B0HNKVL26F": {
       "product_id": "amazon:B0HNKVL26F",
@@ -147,20 +156,23 @@
       "chat_id": "-1005789055935",
       "last_message_id": 133,
       "up": 0,
-      "down": 0
+      "down": 0,
+      "score": 0
     },
     "amazon:B0CM9VKQ5N": {
       "product_id": "amazon:B0CM9VKQ5N",
       "ref": "eb9a177f4c2f",
       "title": "PlayStation 5 Digital Edition Console (825GB) - White",
-      "category": "Electronics",
+      "category": "Grocery & Baby",
       "source": "Amazon EG",
       "product_url": "https://www.amazon.eg/PlayStation-Digital-Console-825GB-White/dp/B0CM9VKQ5N",
       "image_url": "https://m.media-amazon.com/images/I/41QVhCKsEJL.jpg",
       "chat_id": "-1005789055935",
-      "last_message_id": 134,
+      "last_message_id": 175,
       "up": 0,
-      "down": 0
+      "down": 0,
+      "score": 0,
+      "current_price": 44499.0
     },
     "amazon:B0DFCMFD8J": {
       "product_id": "amazon:B0DFCMFD8J",
@@ -173,7 +185,8 @@
       "chat_id": "-1005789055935",
       "last_message_id": 136,
       "up": 0,
-      "down": 0
+      "down": 0,
+      "score": 0
     },
     "amazon:B0GGHTSCY9": {
       "product_id": "amazon:B0GGHTSCY9",
@@ -186,7 +199,8 @@
       "chat_id": "-1005789055935",
       "last_message_id": 137,
       "up": 0,
-      "down": 0
+      "down": 0,
+      "score": 0
     },
     "amazon:B0DWT49H2Z": {
       "product_id": "amazon:B0DWT49H2Z",
@@ -197,9 +211,11 @@
       "product_url": "https://www.amazon.eg/Ariston-Electric-Heater-50-Liters/dp/B0DWT49H2Z",
       "image_url": "https://m.media-amazon.com/images/I/31nSBYcKeNL.jpg",
       "chat_id": "-1005789055935",
-      "last_message_id": 138,
+      "last_message_id": 165,
       "up": 0,
-      "down": 0
+      "down": 0,
+      "score": 0,
+      "current_price": 3699.0
     },
     "amazon:B01KZO8Y2Q": {
       "product_id": "amazon:B01KZO8Y2Q",
@@ -210,9 +226,11 @@
       "product_url": "https://www.amazon.eg/Fresh-Shabah-Stand-Fan-INCH/dp/B01KZO8Y2Q",
       "image_url": "https://m.media-amazon.com/images/I/61EHFbwsi4L.jpg",
       "chat_id": "-1005789055935",
-      "last_message_id": 139,
+      "last_message_id": 166,
       "up": 0,
-      "down": 0
+      "down": 0,
+      "score": 0,
+      "current_price": 2147.0
     },
     "amazon:B0DCBVB3TH": {
       "product_id": "amazon:B0DCBVB3TH",
@@ -223,9 +241,11 @@
       "product_url": "https://www.amazon.eg/Pril-Ultra-Power-Dishwash-Liquid/dp/B0DCBVB3TH",
       "image_url": "https://m.media-amazon.com/images/I/51FYDk7aI2L.jpg",
       "chat_id": "-1005789055935",
-      "last_message_id": 141,
+      "last_message_id": 170,
       "up": 0,
-      "down": 0
+      "down": 0,
+      "score": 0,
+      "current_price": 165.0
     },
     "amazon:B0B1BY4671": {
       "product_id": "amazon:B0B1BY4671",
@@ -236,9 +256,11 @@
       "product_url": "https://www.amazon.eg/Persil-Automatic-Universal-Laundry-Detergent/dp/B0B1BY4671",
       "image_url": "https://m.media-amazon.com/images/I/81OogE2AzxL.jpg",
       "chat_id": "-1005789055935",
-      "last_message_id": 142,
+      "last_message_id": 171,
       "up": 0,
-      "down": 0
+      "down": 0,
+      "score": 0,
+      "current_price": 399.99
     },
     "amazon:B08WJMG1D5": {
       "product_id": "amazon:B08WJMG1D5",
@@ -265,7 +287,8 @@
       "chat_id": "-1005789055935",
       "last_message_id": 144,
       "up": 0,
-      "down": 0
+      "down": 0,
+      "score": 0
     },
     "amazon:B096L7853M": {
       "product_id": "amazon:B096L7853M",
@@ -276,9 +299,11 @@
       "product_url": "https://www.amazon.eg/Penduline-Hair-care-Shampoo-450ml/dp/B096L7853M",
       "image_url": "https://m.media-amazon.com/images/I/61zbDZ-goYL.jpg",
       "chat_id": "-1005789055935",
-      "last_message_id": 146,
+      "last_message_id": 174,
       "up": 0,
-      "down": 0
+      "down": 0,
+      "score": 0,
+      "current_price": 214.0
     },
     "amazon:B0FTXP7JDX": {
       "product_id": "amazon:B0FTXP7JDX",
@@ -289,9 +314,11 @@
       "product_url": "https://www.amazon.eg/Molfix-Diaper-Diapers-Cotton-Material/dp/B0FTXP7JDX",
       "image_url": "https://m.media-amazon.com/images/I/71S-wlSom4L.jpg",
       "chat_id": "-1005789055935",
-      "last_message_id": 147,
+      "last_message_id": 177,
       "up": 0,
-      "down": 0
+      "down": 0,
+      "score": 0,
+      "current_price": 425.0
     },
     "amazon:B0GRBM2ZRK": {
       "product_id": "amazon:B0GRBM2ZRK",
@@ -304,7 +331,8 @@
       "chat_id": "-1005789055935",
       "last_message_id": 148,
       "up": 0,
-      "down": 0
+      "down": 0,
+      "score": 0
     },
     "amazon:B0FQFL2G9X": {
       "product_id": "amazon:B0FQFL2G9X",
@@ -331,7 +359,148 @@
       "chat_id": "-1005789055935",
       "last_message_id": 151,
       "up": 0,
-      "down": 0
+      "down": 0,
+      "score": 0
+    },
+    "amazon:B0HGB758D1": {
+      "product_id": "amazon:B0HGB758D1",
+      "ref": "989864fa2d90",
+      "title": "XIAOMI REDMI 17 Smartphone, 4GB RAM + 256GB, 6.9\" 120Hz Display, 7500mAh Battery, 50MP AI Camera, Helio G91-Ultra, Side Fingerprint, AI Face Unlock, Deep Blue | 18-Month Local Warranty",
+      "category": "Mobiles",
+      "source": "Amazon EG",
+      "product_url": "https://www.amazon.eg/Smartphone-G91-Ultra-Fingerprint-18-Month-Warranty/dp/B0HGB758D1",
+      "image_url": "https://m.media-amazon.com/images/I/6173wl4tDlL.jpg",
+      "chat_id": "-1005789055935",
+      "last_message_id": 155,
+      "up": 0,
+      "down": 0,
+      "current_price": 10999.0
+    },
+    "amazon:B0GZ8K1SKY": {
+      "product_id": "amazon:B0GZ8K1SKY",
+      "ref": "c23f1c1a80ed",
+      "title": "Xiaomi 17T 5G Smartphone (12GB RAM, 512GB Storage), Leica Camera, 6500mAh Battery, 6.59\" 120Hz AMOLED Display, 67W HyperCharge, Black + Free Redmi Watch 5 Active",
+      "category": "Mobiles",
+      "source": "Amazon EG",
+      "product_url": "https://www.amazon.eg/Xiaomi-Smartphone-Storage-6500mAh-HyperCharge/dp/B0GZ8K1SKY",
+      "image_url": "https://m.media-amazon.com/images/I/61GyhKiv3UL.jpg",
+      "chat_id": "-1005789055935",
+      "last_message_id": 156,
+      "up": 0,
+      "down": 0,
+      "current_price": 37777.0
+    },
+    "amazon:B0GWKBHQTQ": {
+      "product_id": "amazon:B0GWKBHQTQ",
+      "ref": "5ee45117831e",
+      "title": "Samsung 55 Inch QLED 4K Neo TV, QN70H, 4K, Neo Quantum Processor, Upscaling, Q-Symphony, Free contents by Samsung TV Plus, Secured by Knox, QA55QN70HAUXEG(2026 Model)",
+      "category": "Electronics",
+      "source": "Amazon EG",
+      "product_url": "https://www.amazon.eg/Samsung-Processor-Upscaling-Q-Symphony-QA55QN70HAUXEG/dp/B0GWKBHQTQ",
+      "image_url": "https://m.media-amazon.com/images/I/81ZyktLDlLL.jpg",
+      "chat_id": "-1005789055935",
+      "last_message_id": 159,
+      "up": 0,
+      "down": 0,
+      "current_price": 28729.0
+    },
+    "amazon:B0GRBXS25N": {
+      "product_id": "amazon:B0GRBXS25N",
+      "ref": "7dfd7127c062",
+      "title": "Samsung 55-inch Mini LED 4K Smart TV, Advanced AI Picture Engine, HDR10+, Smart Tizen OS, UA55M70HAUXEG (2026 Model)",
+      "category": "Electronics",
+      "source": "Amazon EG",
+      "product_url": "https://www.amazon.eg/Samsung-55-inch-Advanced-Picture-UA55M70HAUXEG/dp/B0GRBXS25N",
+      "image_url": "https://m.media-amazon.com/images/I/61Yt50oxEgL.jpg",
+      "chat_id": "-1005789055935",
+      "last_message_id": 161,
+      "up": 0,
+      "down": 0,
+      "current_price": 23199.0
+    },
+    "amazon:B0H3XD9351": {
+      "product_id": "amazon:B0H3XD9351",
+      "ref": "9ce411b0ed6c",
+      "title": "SanDisk 1TB Portable SSD - Up to 600MB/s, USB-C, USB 3.2 Gen 2 - SDSSDE10-1T00-G25",
+      "category": "Electronics",
+      "source": "Amazon EG",
+      "product_url": "https://www.amazon.eg/SanDisk-1TB-Portable-SSD-SDSSDE10-1T00-G25/dp/B0H3XD9351",
+      "image_url": "https://m.media-amazon.com/images/I/61aMWmiQPPL.jpg",
+      "chat_id": "-1005789055935",
+      "last_message_id": 162,
+      "up": 0,
+      "down": 0,
+      "current_price": 5499.0
+    },
+    "amazon:B0DBR36RM9": {
+      "product_id": "amazon:B0DBR36RM9",
+      "ref": "6fef740cd599",
+      "title": "LG S4-C18RZACA 18K BTU New Hero Air Conditioner with 2.25 HP Cooling Only, White",
+      "category": "Home Appliances",
+      "source": "Amazon EG",
+      "product_url": "https://www.amazon.eg/LG-S4-C18RZACA-Conditioner-Cooling-White/dp/B0DBR36RM9",
+      "image_url": "https://m.media-amazon.com/images/I/51LV6n61vlL.jpg",
+      "chat_id": "-1005789055935",
+      "last_message_id": 164,
+      "up": 0,
+      "down": 0,
+      "current_price": 28494.0
+    },
+    "amazon:B09DL769W9": {
+      "product_id": "amazon:B09DL769W9",
+      "ref": "b257136e6298",
+      "title": "Top Chef 10-Piece Granite Cookware Set, Pots 18/20/22/24/28, Beige | Top Chef 10-Piece Granite Cookware Set â Beige Upgrade your kitchen with the Top Chef Granite Cookware Set -.",
+      "category": "Home Appliances",
+      "source": "Amazon EG",
+      "product_url": "https://www.amazon.eg/Top-Chef-10-Piece-Granite-Cookware/dp/B09DL769W9",
+      "image_url": "https://m.media-amazon.com/images/I/61hrEfr13xL.jpg",
+      "chat_id": "-1005789055935",
+      "last_message_id": 167,
+      "up": 0,
+      "down": 0,
+      "current_price": 4415.04
+    },
+    "amazon:B09X4D56V7": {
+      "product_id": "amazon:B09X4D56V7",
+      "ref": "4ee0b72570a9",
+      "title": "Persil Laundry Universal Detergent Gel 3.9 KG",
+      "category": "Home & Kitchen",
+      "source": "Amazon EG",
+      "product_url": "https://www.amazon.eg/Persil-Laundry-Universal-Detergent-Gel/dp/B09X4D56V7",
+      "image_url": "https://m.media-amazon.com/images/I/7197rvUc5gL.jpg",
+      "chat_id": "-1005789055935",
+      "last_message_id": 169,
+      "up": 0,
+      "down": 0,
+      "current_price": 263.0
+    },
+    "amazon:B0BF5BVRZC": {
+      "product_id": "amazon:B0BF5BVRZC",
+      "ref": "fa4354510f62",
+      "title": "Pampers premium extra care diapers, size 2, 3-8 kg, with lotion with aloe vera, 96 baby diapers",
+      "category": "Home & Kitchen",
+      "source": "Amazon EG",
+      "product_url": "https://www.amazon.eg/Pampers-premium-extra-diapers-lotion/dp/B0BF5BVRZC",
+      "image_url": "https://m.media-amazon.com/images/I/819UWANuijL.jpg",
+      "chat_id": "-1005789055935",
+      "last_message_id": 172,
+      "up": 0,
+      "down": 0,
+      "current_price": 486.0
+    },
+    "amazon:B0HNKXGP6J": {
+      "product_id": "amazon:B0HNKXGP6J",
+      "ref": "3b72e31a1426",
+      "title": "Samsung 43-inch Mini LED Full HD Smart TV, Advanced AI Picture Engine, HDR10+, Smart Tizen OS, UA43M60HAUXEG (2026 Model)",
+      "category": "Grocery & Baby",
+      "source": "Amazon EG",
+      "product_url": "https://www.amazon.eg/Samsung-43-inch-Advanced-Picture-UA43M60HAUXEG/dp/B0HNKXGP6J",
+      "image_url": "https://m.media-amazon.com/images/I/71bWjsoEikL.jpg",
+      "chat_id": "-1005789055935",
+      "last_message_id": 176,
+      "up": 0,
+      "down": 0,
+      "current_price": 15999.0
     }
   },
   "ref_to_product": {
@@ -356,6 +525,16 @@
     "22516ec86088": "amazon:B0FTXP7JDX",
     "39ced8d9ad23": "amazon:B0GRBM2ZRK",
     "7a18107d4f25": "amazon:B0FQFL2G9X",
-    "91029b4962d7": "amazon:B0GZCJP7D2"
+    "91029b4962d7": "amazon:B0GZCJP7D2",
+    "989864fa2d90": "amazon:B0HGB758D1",
+    "c23f1c1a80ed": "amazon:B0GZ8K1SKY",
+    "5ee45117831e": "amazon:B0GWKBHQTQ",
+    "7dfd7127c062": "amazon:B0GRBXS25N",
+    "9ce411b0ed6c": "amazon:B0H3XD9351",
+    "6fef740cd599": "amazon:B0DBR36RM9",
+    "b257136e6298": "amazon:B09DL769W9",
+    "4ee0b72570a9": "amazon:B09X4D56V7",
+    "fa4354510f62": "amazon:B0BF5BVRZC",
+    "3b72e31a1426": "amazon:B0HNKXGP6J"
   }
 }
