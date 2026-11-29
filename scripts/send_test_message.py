@@ -1,0 +1,55 @@
+"""Send a sample deal photo to verify Telegram bot + group permissions."""
+
+from __future__ import annotations
+
+import logging
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+from discount_announcer.config import get_settings
+from discount_announcer.http_client import build_client
+from discount_announcer.models import ProductDeal, RankedDeal, SourceSite
+from discount_announcer.telegram_publisher import send_deal_photo, send_text_message
+
+
+def main() -> int:
+    logging.basicConfig(level=logging.INFO)
+    settings = get_settings()
+    sample = RankedDeal(
+        deal=ProductDeal(
+            product_id="test:sample",
+            title="Sample Discount Announcer Product",
+            image_url="https://m.media-amazon.com/images/I/81ZyktLDlLL._AC_UL320_.jpg",
+            product_url="https://www.amazon.eg/",
+            current_price=1000,
+            original_price=2000,
+            source=SourceSite.AMAZON_EG,
+            category_signals=["electronics"],
+        ),
+        score=1.0,
+        discount_pct=0.5,
+        savings_egp=1000,
+    )
+
+    with build_client() as client:
+        send_text_message(
+            client,
+            bot_token=settings.telegram_bot_token,
+            chat_id=settings.telegram_chat_id,
+            text="Discount Announcer connected. Sending a sample product post…",
+        )
+        send_deal_photo(
+            client,
+            bot_token=settings.telegram_bot_token,
+            chat_id=settings.telegram_chat_id,
+            ranked=sample,
+        )
+    print("Test messages sent successfully.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
