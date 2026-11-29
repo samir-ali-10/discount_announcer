@@ -20,12 +20,17 @@ NOON_HEADERS = {
     "x-platform": "web",
 }
 
-# Keep the query set small so free runners finish even when Noon is slow/blocked.
+# Broad non-women queries so each category has enough candidates.
 NOON_SEARCH_QUERIES = [
     "tv",
     "mobile",
     "laptop",
     "appliance",
+    "air conditioner",
+    "kitchen",
+    "men shoes",
+    "sports",
+    "pampers",
 ]
 
 NOON_API_URLS = [

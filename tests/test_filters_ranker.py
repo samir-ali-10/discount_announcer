@@ -1,6 +1,6 @@
 from discount_announcer.filters import exclude_womens_categories, is_womens_product
 from discount_announcer.models import ProductDeal, SourceSite
-from discount_announcer.ranker import pick_winner, rank_deals
+from discount_announcer.ranker import pick_top_n, pick_winner, rank_deals
 
 
 def _deal(**kwargs) -> ProductDeal:
@@ -54,3 +54,18 @@ def test_pick_winner_skips_recent_ids():
     winner = pick_winner(ranked, exclude_ids={top_id})
     assert winner is not None
     assert winner.deal.product_id == other_id
+
+
+def test_pick_top_n_skips_recent_ids():
+    deals = [
+        _deal(product_id="a", current_price=40, original_price=100),
+        _deal(product_id="b", current_price=50, original_price=100),
+        _deal(product_id="c", current_price=60, original_price=100),
+        _deal(product_id="d", current_price=70, original_price=100),
+        _deal(product_id="e", current_price=80, original_price=100),
+    ]
+    ranked = rank_deals(deals)
+    top_id = ranked[0].deal.product_id
+    picks = pick_top_n(ranked, n=4, exclude_ids={top_id})
+    assert len(picks) == 4
+    assert all(item.deal.product_id != top_id for item in picks)

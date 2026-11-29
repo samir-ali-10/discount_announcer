@@ -45,8 +45,30 @@ def pick_winner(
     *,
     exclude_ids: set[str] | None = None,
 ) -> RankedDeal | None:
+    top = pick_top_n(ranked, n=1, exclude_ids=exclude_ids)
+    return top[0] if top else None
+
+
+def pick_top_n(
+    ranked: list[RankedDeal],
+    *,
+    n: int = 4,
+    exclude_ids: set[str] | None = None,
+) -> list[RankedDeal]:
+    """Pick up to n highest-ranked deals, skipping recently posted IDs when possible."""
+    if n <= 0 or not ranked:
+        return []
+
     exclude_ids = exclude_ids or set()
+    selected: list[RankedDeal] = []
     for item in ranked:
-        if item.deal.product_id not in exclude_ids:
-            return item
-    return ranked[0] if ranked else None
+        if item.deal.product_id in exclude_ids:
+            continue
+        selected.append(item)
+        if len(selected) >= n:
+            return selected
+
+    # If exclusions wiped the list, fall back to top-N ignoring dedupe.
+    if not selected:
+        return ranked[:n]
+    return selected

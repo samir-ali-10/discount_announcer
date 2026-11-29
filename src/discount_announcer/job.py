@@ -2,18 +2,22 @@ from __future__ import annotations
 
 import logging
 import sys
+import time
 from dataclasses import dataclass
 
+from discount_announcer.categories import CATEGORY_ORDER, group_by_category
 from discount_announcer.collectors import collect_amazon_eg_deals, collect_noon_eg_deals
 from discount_announcer.config import Settings, get_settings
 from discount_announcer.dedupe import DedupeStore
 from discount_announcer.filters import exclude_womens_categories
 from discount_announcer.http_client import build_client
-from discount_announcer.models import ProductDeal
-from discount_announcer.ranker import pick_winner, rank_deals
-from discount_announcer.telegram_publisher import send_deal_photo, send_text_message
+from discount_announcer.models import ProductDeal, RankedDeal
+from discount_announcer.ranker import pick_top_n, rank_deals
+from discount_announcer.telegram_publisher import publish_category_picks, send_text_message
 
 logger = logging.getLogger(__name__)
+
+TOP_PER_CATEGORY = 4
 
 
 @dataclass
@@ -52,6 +56,32 @@ def _collect_all(settings: Settings) -> CollectionResult:
     return CollectionResult(deals=deals, errors=errors)
 
 
+def select_category_winners(
+    deals: list[ProductDeal],
+    *,
+    exclude_ids: set[str] | None = None,
+    top_n: int = TOP_PER_CATEGORY,
+) -> dict[str, list[RankedDeal]]:
+    """Rank within each category and keep up to top_n deals per category."""
+    exclude_ids = set(exclude_ids or set())
+    grouped = group_by_category(deals)
+    winners: dict[str, list[RankedDeal]] = {}
+
+    for category in CATEGORY_ORDER:
+        bucket = grouped.get(category) or []
+        if not bucket:
+            continue
+        ranked = rank_deals(bucket)
+        picks = pick_top_n(ranked, n=top_n, exclude_ids=exclude_ids)
+        if not picks:
+            continue
+        winners[category] = picks
+        # Avoid repeating the same product across categories in one run.
+        exclude_ids.update(item.deal.product_id for item in picks)
+
+    return winners
+
+
 def run_once(settings: Settings | None = None, *, notify_on_empty: bool = True) -> int:
     """
     Run one discount announcement cycle.
@@ -69,13 +99,13 @@ def run_once(settings: Settings | None = None, *, notify_on_empty: bool = True) 
         len(collection.deals),
     )
 
-    ranked = rank_deals(filtered)
-    winner = pick_winner(ranked, exclude_ids=store.recent_ids())
+    winners = select_category_winners(filtered, exclude_ids=store.recent_ids())
+    total_posts = sum(len(items) for items in winners.values())
 
     with build_client(timeout=settings.http_timeout) as client:
-        if winner is None:
+        if total_posts == 0:
             message = (
-                "No reliable non-women's discount found this cycle "
+                "No reliable non-women's discounts found this cycle "
                 f"(collector errors: {len(collection.errors)})."
             )
             logger.warning(message)
@@ -95,27 +125,42 @@ def run_once(settings: Settings | None = None, *, notify_on_empty: bool = True) 
             return 1 if collection.errors else 0
 
         try:
-            send_deal_photo(
+            send_text_message(
                 client,
                 bot_token=settings.telegram_bot_token,
                 chat_id=settings.telegram_chat_id,
-                ranked=winner,
+                text=(
+                    f"Discount roundup: top {TOP_PER_CATEGORY} deals "
+                    f"per category ({total_posts} products)"
+                ),
             )
+            posted_ids: list[str] = []
+            for category in CATEGORY_ORDER:
+                picks = winners.get(category) or []
+                if not picks:
+                    continue
+                ids = publish_category_picks(
+                    client,
+                    bot_token=settings.telegram_bot_token,
+                    chat_id=settings.telegram_chat_id,
+                    category=category,
+                    picks=picks,
+                )
+                posted_ids.extend(ids)
+                time.sleep(0.6)
         except Exception:
-            logger.exception("Failed to post winner to Telegram")
+            logger.exception("Failed while posting category deals to Telegram")
             return 2
 
-        store.remember(winner.deal.product_id)
-        logger.info(
-            "Posted %s score=%.3f pct=%.0f%% save=%.0f",
-            winner.deal.product_id,
-            winner.score,
-            winner.discount_pct * 100,
-            winner.savings_egp,
-        )
+        for product_id in posted_ids:
+            store.remember(product_id)
 
+        logger.info(
+            "Posted %s products across %s categories",
+            len(posted_ids),
+            len(winners),
+        )
         if collection.errors:
-            # Partial success: one site failed but we still posted.
             logger.warning("Completed with partial collector failures: %s", collection.errors)
 
     return 0

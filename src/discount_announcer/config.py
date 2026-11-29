@@ -30,8 +30,8 @@ class Settings:
             os.getenv("POSTED_IDS_PATH", str(POSTED_IDS_PATH))
         )
         self.http_timeout = float(os.getenv("HTTP_TIMEOUT", "45"))
-        self.max_candidates_per_site = int(os.getenv("MAX_CANDIDATES_PER_SITE", "40"))
-        self.dedupe_history_size = int(os.getenv("DEDUPE_HISTORY_SIZE", "30"))
+        self.max_candidates_per_site = int(os.getenv("MAX_CANDIDATES_PER_SITE", "80"))
+        self.dedupe_history_size = int(os.getenv("DEDUPE_HISTORY_SIZE", "120"))
 
 
 def get_settings() -> Settings:
