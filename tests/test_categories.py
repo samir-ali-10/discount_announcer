@@ -1,9 +1,16 @@
-from discount_announcer.categories import classify_deal, group_by_category
+from discount_announcer.categories import CATEGORY_ORDER, classify_deal, group_by_category
 from discount_announcer.job import select_category_winners
 from discount_announcer.models import ProductDeal, SourceSite
 
 
-def _deal(product_id: str, title: str, current: float, original: float) -> ProductDeal:
+def _deal(
+    product_id: str,
+    title: str,
+    current: float,
+    original: float,
+    *,
+    source: SourceSite = SourceSite.AMAZON_EG,
+) -> ProductDeal:
     return ProductDeal(
         product_id=product_id,
         title=title,
@@ -11,7 +18,7 @@ def _deal(product_id: str, title: str, current: float, original: float) -> Produ
         product_url="https://www.amazon.eg/dp/TEST",
         current_price=current,
         original_price=original,
-        source=SourceSite.AMAZON_EG,
+        source=source,
         category_signals=[],
     )
 
@@ -25,7 +32,7 @@ def test_classify_common_categories():
     )
 
 
-def test_select_top_four_per_category():
+def test_select_exactly_four_per_category_with_fill():
     deals = [
         _deal("m1", "iPhone 17 Pro", 900, 1000),
         _deal("m2", "Samsung Galaxy phone", 700, 1000),
@@ -34,13 +41,25 @@ def test_select_top_four_per_category():
         _deal("m5", "Nokia smartphone", 300, 600),
         _deal("t1", "LG OLED TV 55", 10000, 20000),
         _deal("t2", "Sony soundbar speaker", 2000, 4000),
+        # Extra pool so sparse categories can be filled to 4.
+        *[
+            _deal(
+                f"extra{i}",
+                f"Generic discounted item {i}",
+                100 + i,
+                300 + i,
+                source=SourceSite.NOON_EG if i % 2 else SourceSite.AMAZON_EG,
+            )
+            for i in range(40)
+        ],
     ]
     winners = select_category_winners(deals, top_n=4)
-    assert "Mobiles" in winners
-    assert len(winners["Mobiles"]) == 4
-    assert "Electronics" in winners
-    assert len(winners["Electronics"]) == 2
-    assert all(item.deal.product_id.startswith("m") for item in winners["Mobiles"])
+    assert set(winners.keys()) == set(CATEGORY_ORDER)
+    for category, picks in winners.items():
+        assert len(picks) == 4, category
+    # All posted IDs across categories are unique.
+    ids = [item.deal.product_id for picks in winners.values() for item in picks]
+    assert len(ids) == len(set(ids))
 
 
 def test_group_by_category_keys():

@@ -30,7 +30,7 @@ class Settings:
             os.getenv("POSTED_IDS_PATH", str(POSTED_IDS_PATH))
         )
         self.http_timeout = float(os.getenv("HTTP_TIMEOUT", "45"))
-        self.max_candidates_per_site = int(os.getenv("MAX_CANDIDATES_PER_SITE", "80"))
+        self.max_candidates_per_site = int(os.getenv("MAX_CANDIDATES_PER_SITE", "120"))
         self.dedupe_history_size = int(os.getenv("DEDUPE_HISTORY_SIZE", "120"))
 
         # Free OpenRouter curator (optional). If missing, rule-based ranking is used.

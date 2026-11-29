@@ -20,17 +20,23 @@ NOON_HEADERS = {
     "x-platform": "web",
 }
 
-# Broad non-women queries so each category has enough candidates.
+# Broad non-women queries so every category can reach 4 deals.
 NOON_SEARCH_QUERIES = [
     "tv",
     "mobile",
     "laptop",
+    "headphones",
     "appliance",
     "air conditioner",
+    "washing machine",
     "kitchen",
+    "coffee machine",
     "men shoes",
+    "men watch",
     "sports",
+    "dumbbell",
     "pampers",
+    "detergent",
 ]
 
 NOON_API_URLS = [

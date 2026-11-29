@@ -12,7 +12,7 @@ from discount_announcer.config import Settings, get_settings
 from discount_announcer.dedupe import DedupeStore
 from discount_announcer.filters import exclude_womens_categories
 from discount_announcer.http_client import build_client
-from discount_announcer.models import ProductDeal, RankedDeal
+from discount_announcer.models import ProductDeal, RankedDeal, SourceSite
 from discount_announcer.ranker import pick_top_n, rank_deals
 from discount_announcer.telegram_publisher import publish_category_picks, send_text_message
 
@@ -57,30 +57,150 @@ def _collect_all(settings: Settings) -> CollectionResult:
     return CollectionResult(deals=deals, errors=errors)
 
 
+def _fill_to_exact(
+    picks: list[RankedDeal],
+    pool: list[RankedDeal],
+    *,
+    top_n: int,
+    used_ids: set[str],
+) -> list[RankedDeal]:
+    """
+    Ensure exactly top_n picks when the pool allows.
+
+    Prefers category matches already in `picks`, then fills from the global
+    Amazon/Noon pool (best remaining scores). Tries to keep both sources
+    represented when leftovers exist.
+    """
+    # Drop anything already claimed by an earlier category.
+    selected = [
+        item for item in picks if item.deal.product_id not in used_ids
+    ][:top_n]
+    selected_ids = {item.deal.product_id for item in selected} | set(used_ids)
+
+    leftovers = [
+        item
+        for item in pool
+        if item.deal.product_id not in selected_ids
+    ]
+
+    def take_from(source: SourceSite | None = None) -> RankedDeal | None:
+        for index, item in enumerate(leftovers):
+            if source is not None and item.deal.source != source:
+                continue
+            leftovers.pop(index)
+            return item
+        return None
+
+    while len(selected) < top_n and leftovers:
+        sources_present = {item.deal.source for item in selected}
+        preferred: SourceSite | None = None
+        if SourceSite.AMAZON_EG not in sources_present:
+            preferred = SourceSite.AMAZON_EG
+        elif SourceSite.NOON_EG not in sources_present:
+            preferred = SourceSite.NOON_EG
+
+        nxt = take_from(preferred) if preferred else None
+        if nxt is None:
+            nxt = leftovers.pop(0)
+        selected.append(nxt)
+        selected_ids.add(nxt.deal.product_id)
+
+    return selected[:top_n]
+
+
 def select_category_winners(
     deals: list[ProductDeal],
     *,
     exclude_ids: set[str] | None = None,
     top_n: int = TOP_PER_CATEGORY,
 ) -> dict[str, list[RankedDeal]]:
-    """Rank within each category and keep up to top_n deals per category."""
+    """
+    Build exactly top_n deals for every category when enough candidates exist.
+
+    Uses category matches first, then fills from the best remaining Amazon EG /
+    Noon EG deals so sparse categories still get 4 posts.
+    """
     exclude_ids = set(exclude_ids or set())
+    if not deals:
+        return {}
+
     grouped = group_by_category(deals)
+    global_ranked = rank_deals(deals)
     winners: dict[str, list[RankedDeal]] = {}
 
+    # Pass 1: natural category matches only (may be < top_n).
+    tentative: dict[str, list[RankedDeal]] = {}
+    reserved: set[str] = set(exclude_ids)
     for category in CATEGORY_ORDER:
         bucket = grouped.get(category) or []
-        if not bucket:
+        ranked = rank_deals(bucket) if bucket else []
+        picks = pick_top_n(ranked, n=top_n, exclude_ids=reserved)
+        tentative[category] = picks
+        reserved.update(item.deal.product_id for item in picks)
+
+    # Pass 2: fill every category to exactly top_n from unused global deals.
+    used: set[str] = set(exclude_ids)
+    for category in CATEGORY_ORDER:
+        natural = tentative.get(category) or []
+        filled = _fill_to_exact(
+            natural,
+            global_ranked,
+            top_n=top_n,
+            used_ids=used,
+        )
+        if not filled:
+            logger.warning("No deals available to fill category %s", category)
             continue
-        ranked = rank_deals(bucket)
-        picks = pick_top_n(ranked, n=top_n, exclude_ids=exclude_ids)
-        if not picks:
-            continue
-        winners[category] = picks
-        # Avoid repeating the same product across categories in one run.
-        exclude_ids.update(item.deal.product_id for item in picks)
+        if len(filled) < top_n:
+            logger.warning(
+                "Category %s only reached %s/%s deals",
+                category,
+                len(filled),
+                top_n,
+            )
+        winners[category] = filled
+        used.update(item.deal.product_id for item in filled)
+        logger.info(
+            "Category %s ready with %s deals (%s natural, %s filled)",
+            category,
+            len(filled),
+            len(natural),
+            max(0, len(filled) - len(natural)),
+        )
 
     return winners
+
+
+def _enforce_exact_counts(
+    curated: dict[str, list[RankedDeal]],
+    shortlists: dict[str, list[RankedDeal]],
+    *,
+    top_n: int,
+) -> dict[str, list[RankedDeal]]:
+    """After AI curation, guarantee top_n items per category when possible."""
+    enforced: dict[str, list[RankedDeal]] = {}
+    used: set[str] = set()
+    global_pool = [
+        item
+        for category in CATEGORY_ORDER
+        for item in (shortlists.get(category) or [])
+    ]
+    # Prefer higher rule scores when filling after AI.
+    global_pool.sort(key=lambda item: item.score, reverse=True)
+
+    for category in CATEGORY_ORDER:
+        picks = list(curated.get(category) or shortlists.get(category) or [])
+        # Drop duplicates already used by earlier categories.
+        unique: list[RankedDeal] = []
+        for item in picks:
+            if item.deal.product_id in used:
+                continue
+            unique.append(item)
+        filled = _fill_to_exact(unique, global_pool, top_n=top_n, used_ids=used)
+        if filled:
+            enforced[category] = filled
+            used.update(item.deal.product_id for item in filled)
+    return enforced
 
 
 def run_once(settings: Settings | None = None, *, notify_on_empty: bool = True) -> int:
@@ -108,13 +228,18 @@ def run_once(settings: Settings | None = None, *, notify_on_empty: bool = True) 
     )
 
     with build_client(timeout=settings.http_timeout) as client:
-        winners = curate_all_categories(
+        curated = curate_all_categories(
             client,
             shortlists,
             top_n=TOP_PER_CATEGORY,
             api_key=settings.openrouter_api_key,
             model=settings.openrouter_model,
             enabled=settings.ai_curator_enabled,
+        )
+        winners = _enforce_exact_counts(
+            curated,
+            shortlists,
+            top_n=TOP_PER_CATEGORY,
         )
         total_posts = sum(len(items) for items in winners.values())
 
@@ -141,13 +266,9 @@ def run_once(settings: Settings | None = None, *, notify_on_empty: bool = True) 
 
         ai_on = bool(settings.ai_curator_enabled and settings.openrouter_api_key)
         header = (
-            f"Discount roundup: top {TOP_PER_CATEGORY} AI-curated deals "
-            f"per category ({total_posts} products)"
-            if ai_on
-            else (
-                f"Discount roundup: top {TOP_PER_CATEGORY} deals "
-                f"per category ({total_posts} products)"
-            )
+            f"Discount roundup: exactly {TOP_PER_CATEGORY} deals "
+            f"per category ({total_posts} products"
+            + (", AI-curated)" if ai_on else ")")
         )
 
         try:
