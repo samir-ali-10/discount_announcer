@@ -46,10 +46,14 @@ def format_caption(ranked: RankedDeal, *, category: str | None = None) -> str:
     source = escape(deal.source.value)
     url = deal.product_url
     category_line = f"Category: <b>{escape(category)}</b>\n" if category else ""
+    blurb_line = ""
+    if ranked.blurb:
+        blurb_line = f"<i>{escape(ranked.blurb[:160])}</i>\n"
 
     return (
         f"{category_line}"
         f"<b>{title}</b>\n"
+        f"{blurb_line}"
         f"Source: <b>{source}</b>\n"
         f"Discount: {pct}% off · Save ~{savings} EGP\n"
         f"Now: {deal.current_price:,.0f} EGP "

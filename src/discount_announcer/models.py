@@ -58,3 +58,4 @@ class RankedDeal(BaseModel):
     score: float
     discount_pct: float
     savings_egp: float
+    blurb: str | None = None

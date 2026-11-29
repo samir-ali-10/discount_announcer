@@ -33,6 +33,16 @@ class Settings:
         self.max_candidates_per_site = int(os.getenv("MAX_CANDIDATES_PER_SITE", "80"))
         self.dedupe_history_size = int(os.getenv("DEDUPE_HISTORY_SIZE", "120"))
 
+        # Free OpenRouter curator (optional). If missing, rule-based ranking is used.
+        self.openrouter_api_key = os.getenv("OPENROUTER_API_KEY", "").strip() or None
+        self.openrouter_model = (
+            os.getenv("OPENROUTER_MODEL", "google/gemma-4-31b-it:free").strip()
+            or "google/gemma-4-31b-it:free"
+        )
+        ai_flag = os.getenv("AI_CURATOR_ENABLED", "1").strip().lower()
+        self.ai_curator_enabled = ai_flag not in {"0", "false", "no", "off"}
+        self.ai_shortlist_size = int(os.getenv("AI_SHORTLIST_SIZE", "8"))
+
 
 def get_settings() -> Settings:
     return Settings()

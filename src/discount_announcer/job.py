@@ -5,6 +5,7 @@ import sys
 import time
 from dataclasses import dataclass
 
+from discount_announcer.ai_curator import curate_all_categories
 from discount_announcer.categories import CATEGORY_ORDER, group_by_category
 from discount_announcer.collectors import collect_amazon_eg_deals, collect_noon_eg_deals
 from discount_announcer.config import Settings, get_settings
@@ -99,10 +100,24 @@ def run_once(settings: Settings | None = None, *, notify_on_empty: bool = True) 
         len(collection.deals),
     )
 
-    winners = select_category_winners(filtered, exclude_ids=store.recent_ids())
-    total_posts = sum(len(items) for items in winners.values())
+    # Rule-based shortlist first (wider pool for the AI curator).
+    shortlists = select_category_winners(
+        filtered,
+        exclude_ids=store.recent_ids(),
+        top_n=max(TOP_PER_CATEGORY, settings.ai_shortlist_size),
+    )
 
     with build_client(timeout=settings.http_timeout) as client:
+        winners = curate_all_categories(
+            client,
+            shortlists,
+            top_n=TOP_PER_CATEGORY,
+            api_key=settings.openrouter_api_key,
+            model=settings.openrouter_model,
+            enabled=settings.ai_curator_enabled,
+        )
+        total_posts = sum(len(items) for items in winners.values())
+
         if total_posts == 0:
             message = (
                 "No reliable non-women's discounts found this cycle "
@@ -124,15 +139,23 @@ def run_once(settings: Settings | None = None, *, notify_on_empty: bool = True) 
                     logger.exception("Failed to send empty-cycle notice")
             return 1 if collection.errors else 0
 
+        ai_on = bool(settings.ai_curator_enabled and settings.openrouter_api_key)
+        header = (
+            f"Discount roundup: top {TOP_PER_CATEGORY} AI-curated deals "
+            f"per category ({total_posts} products)"
+            if ai_on
+            else (
+                f"Discount roundup: top {TOP_PER_CATEGORY} deals "
+                f"per category ({total_posts} products)"
+            )
+        )
+
         try:
             send_text_message(
                 client,
                 bot_token=settings.telegram_bot_token,
                 chat_id=settings.telegram_chat_id,
-                text=(
-                    f"Discount roundup: top {TOP_PER_CATEGORY} deals "
-                    f"per category ({total_posts} products)"
-                ),
+                text=header,
             )
             posted_ids: list[str] = []
             for category in CATEGORY_ORDER:
@@ -156,9 +179,10 @@ def run_once(settings: Settings | None = None, *, notify_on_empty: bool = True) 
             store.remember(product_id)
 
         logger.info(
-            "Posted %s products across %s categories",
+            "Posted %s products across %s categories (ai_curator=%s)",
             len(posted_ids),
             len(winners),
+            ai_on,
         )
         if collection.errors:
             logger.warning("Completed with partial collector failures: %s", collection.errors)
