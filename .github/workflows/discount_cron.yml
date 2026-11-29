@@ -3,9 +3,12 @@ name: Discount Announcer Cron
 on:
   schedule:
     # 00:00 and 12:00 Africa/Cairo (EET, UTC+2) => 22:00 and 10:00 UTC
-    # During Egypt DST (UTC+3) these fire at 01:00 and 13:00 Cairo.
     - cron: "0 10,22 * * *"
   workflow_dispatch:
+
+concurrency:
+  group: telegram-bot-updates
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -13,7 +16,7 @@ permissions:
 jobs:
   announce:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -27,13 +30,15 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Restore posted-ids cache
+      - name: Restore runtime cache
         uses: actions/cache@v4
         with:
-          path: data/posted_ids.json
-          key: posted-ids-v2-${{ github.run_id }}
+          path: |
+            data/posted_ids.json
+            data/telegram_offset.json
+          key: runtime-data-v3-${{ github.run_id }}
           restore-keys: |
-            posted-ids-v2-
+            runtime-data-v3-
 
       - name: Ensure data directory exists
         run: mkdir -p data
@@ -45,7 +50,8 @@ jobs:
           PYTHONPATH: src
         run: python -m discount_announcer
 
-      - name: Commit ratings metadata if changed
+      - name: Commit product rating metadata
+        if: always()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
@@ -57,12 +63,35 @@ jobs:
             git push
           fi
 
-      - name: Upload posted-ids artifact
+      - name: Listen for thumbs up/down (instant feedback window)
+        if: success()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          PYTHONPATH: src
+        # Keep listening so button clicks get an immediate Telegram popup.
+        run: python -m discount_announcer poll-ratings --listen-seconds 900
+
+      - name: Commit collected ratings
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/ratings.json data/telegram_offset.json || true
+          if git diff --staged --quiet; then
+            echo "No rating changes"
+          else
+            git commit -m "chore: update deal ratings"
+            git push
+          fi
+
+      - name: Upload runtime artifact
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: posted-ids-${{ github.run_id }}
+          name: runtime-data-${{ github.run_id }}
           path: |
             data/posted_ids.json
             data/ratings.json
+            data/telegram_offset.json
           if-no-files-found: ignore

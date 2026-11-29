@@ -2,9 +2,13 @@ name: Poll Deal Ratings
 
 on:
   schedule:
-    # Every 10 minutes — collects 👍/👎 button presses
-    - cron: "*/10 * * * *"
+    # Every 5 minutes (GitHub Actions minimum useful cadence)
+    - cron: "*/5 * * * *"
   workflow_dispatch:
+
+concurrency:
+  group: telegram-bot-updates
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -30,19 +34,21 @@ jobs:
         uses: actions/cache@v4
         with:
           path: data/telegram_offset.json
-          key: telegram-offset-v1-${{ github.run_id }}
+          key: telegram-offset-v2-${{ github.run_id }}
           restore-keys: |
-            telegram-offset-v1-
+            telegram-offset-v2-
+            runtime-data-v3-
 
       - name: Ensure data directory exists
         run: mkdir -p data
 
-      - name: Poll Telegram rating callbacks
+      - name: Listen for rating clicks
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           PYTHONPATH: src
-        run: python -m discount_announcer poll-ratings
+        # Active listen window so clicks get a fast popup instead of looking broken.
+        run: python -m discount_announcer poll-ratings --listen-seconds 240
 
       - name: Commit ratings if changed
         run: |

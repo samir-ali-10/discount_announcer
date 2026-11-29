@@ -1,5 +1,37 @@
 {
-  "ratings": [],
-  "products": {},
-  "ref_to_product": {}
+  "ratings": [
+    {
+      "product_id": "test:rating-btn",
+      "rating": "up",
+      "user_id": 5988863509,
+      "username": null,
+      "chat_id": "-1005789055935",
+      "message_id": 123,
+      "rated_at": "2026-11-29T18:49:02.165752+00:00",
+      "title": "Rating Button Test",
+      "category": "Electronics",
+      "source": "Amazon EG",
+      "product_url": "https://www.amazon.eg/",
+      "image_url": "https://m.media-amazon.com/images/I/81ZyktLDlLL._AC_UL320_.jpg"
+    }
+  ],
+  "products": {
+    "test:rating-btn": {
+      "product_id": "test:rating-btn",
+      "ref": "0d12c7a9ccf0",
+      "title": "Rating Button Test",
+      "category": "Electronics",
+      "source": "Amazon EG",
+      "product_url": "https://www.amazon.eg/",
+      "image_url": "https://m.media-amazon.com/images/I/81ZyktLDlLL._AC_UL320_.jpg",
+      "chat_id": "-1005789055935",
+      "last_message_id": null,
+      "up": 1,
+      "down": 0,
+      "score": 1
+    }
+  },
+  "ref_to_product": {
+    "0d12c7a9ccf0": "test:rating-btn"
+  }
 }

@@ -26,19 +26,60 @@ def _post_telegram(
     bot_token: str,
     method: str,
     payload: dict,
+    max_retries: int = 5,
 ) -> dict:
     # Avoid logging the bot token: httpx logs request URLs at INFO.
     previous_level = logging.getLogger("httpx").level
     logging.getLogger("httpx").setLevel(logging.WARNING)
     try:
-        response = client.post(_api_url(bot_token, method), data=payload, timeout=60.0)
+        last_error: Exception | None = None
+        for attempt in range(max_retries):
+            response = client.post(
+                _api_url(bot_token, method), data=payload, timeout=60.0
+            )
+            if response.status_code == 429:
+                retry_after = 3
+                try:
+                    retry_after = int(
+                        (response.json().get("parameters") or {}).get("retry_after") or 3
+                    )
+                except Exception:  # noqa: BLE001
+                    pass
+                logger.warning(
+                    "Telegram rate-limited on %s; sleeping %ss (attempt %s/%s)",
+                    method,
+                    retry_after,
+                    attempt + 1,
+                    max_retries,
+                )
+                time.sleep(max(1, retry_after) + 1)
+                continue
+            try:
+                response.raise_for_status()
+            except Exception as exc:  # noqa: BLE001
+                last_error = exc
+                time.sleep(1.5 * (attempt + 1))
+                continue
+            body = response.json()
+            if not body.get("ok"):
+                # Flood control sometimes comes as ok=false with retry_after.
+                params = body.get("parameters") or {}
+                if "retry_after" in params and attempt < max_retries - 1:
+                    retry_after = int(params.get("retry_after") or 3)
+                    logger.warning(
+                        "Telegram flood control on %s; sleeping %ss",
+                        method,
+                        retry_after,
+                    )
+                    time.sleep(max(1, retry_after) + 1)
+                    continue
+                raise RuntimeError(f"Telegram API error: {body}")
+            return body
+        if last_error:
+            raise last_error
+        raise RuntimeError(f"Telegram API failed after retries for {method}")
     finally:
         logging.getLogger("httpx").setLevel(previous_level)
-    response.raise_for_status()
-    body = response.json()
-    if not body.get("ok"):
-        raise RuntimeError(f"Telegram API error: {body}")
-    return body
 
 
 def rating_keyboard(product_ref: str) -> str:
@@ -173,40 +214,48 @@ def publish_category_picks(
     )
     posted: list[str] = []
     for index, ranked in enumerate(picks):
-        product_ref = None
-        if rating_store is not None:
-            product_ref = rating_store.register_product(
-                product_id=ranked.deal.product_id,
-                title=ranked.deal.title,
-                category=category,
-                source=ranked.deal.source.value,
-                product_url=ranked.deal.product_url,
-                image_url=ranked.deal.image_url,
+        try:
+            product_ref = None
+            if rating_store is not None:
+                product_ref = rating_store.register_product(
+                    product_id=ranked.deal.product_id,
+                    title=ranked.deal.title,
+                    category=category,
+                    source=ranked.deal.source.value,
+                    product_url=ranked.deal.product_url,
+                    image_url=ranked.deal.image_url,
+                    chat_id=chat_id,
+                )
+            body = send_deal_photo(
+                client,
+                bot_token=bot_token,
                 chat_id=chat_id,
-            )
-        body = send_deal_photo(
-            client,
-            bot_token=bot_token,
-            chat_id=chat_id,
-            ranked=ranked,
-            category=category,
-            disable_notification=True,
-            product_ref=product_ref,
-        )
-        if rating_store is not None:
-            message = (body.get("result") or {})
-            message_id = message.get("message_id")
-            rating_store.register_product(
-                product_id=ranked.deal.product_id,
-                title=ranked.deal.title,
+                ranked=ranked,
                 category=category,
-                source=ranked.deal.source.value,
-                product_url=ranked.deal.product_url,
-                image_url=ranked.deal.image_url,
-                chat_id=chat_id,
-                message_id=int(message_id) if message_id is not None else None,
+                disable_notification=True,
+                product_ref=product_ref,
             )
-        posted.append(ranked.deal.product_id)
+            if rating_store is not None:
+                message = body.get("result") or {}
+                message_id = message.get("message_id")
+                rating_store.register_product(
+                    product_id=ranked.deal.product_id,
+                    title=ranked.deal.title,
+                    category=category,
+                    source=ranked.deal.source.value,
+                    product_url=ranked.deal.product_url,
+                    image_url=ranked.deal.image_url,
+                    chat_id=chat_id,
+                    message_id=int(message_id) if message_id is not None else None,
+                )
+            posted.append(ranked.deal.product_id)
+        except Exception as exc:  # noqa: BLE001
+            logger.exception(
+                "Failed to post %s in %s: %s",
+                ranked.deal.product_id,
+                category,
+                exc,
+            )
         if index < len(picks) - 1:
-            time.sleep(0.4)
+            time.sleep(1.0)
     return posted

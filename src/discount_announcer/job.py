@@ -233,6 +233,7 @@ def run_once(settings: Settings | None = None, *, notify_on_empty: bool = True) 
             f"Tap 👍 / 👎 on each deal to rate it."
         )
 
+        posted_ids: list[str] = []
         try:
             send_text_message(
                 client,
@@ -240,7 +241,6 @@ def run_once(settings: Settings | None = None, *, notify_on_empty: bool = True) 
                 chat_id=settings.telegram_chat_id,
                 text=header,
             )
-            posted_ids: list[str] = []
             for category in CATEGORY_ORDER:
                 picks = winners.get(category) or []
                 if not picks:
@@ -254,9 +254,15 @@ def run_once(settings: Settings | None = None, *, notify_on_empty: bool = True) 
                     rating_store=rating_store,
                 )
                 posted_ids.extend(ids)
-                time.sleep(0.6)
+                # Stay under Telegram group flood limits (~20 msg/min).
+                time.sleep(1.2)
         except Exception:
             logger.exception("Failed while posting category deals to Telegram")
+            if not posted_ids:
+                return 2
+
+        if not posted_ids:
+            logger.error("No deals were posted successfully")
             return 2
 
         for product_id in posted_ids:
