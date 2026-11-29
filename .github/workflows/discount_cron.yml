@@ -2,8 +2,9 @@ name: Discount Announcer Cron
 
 on:
   schedule:
-    # Every 12 hours at 06:00 and 18:00 UTC
-    - cron: "0 6,18 * * *"
+    # 00:00 and 12:00 Africa/Cairo (EET, UTC+2) => 22:00 and 10:00 UTC
+    # During Egypt DST (UTC+3) these fire at 01:00 and 13:00 Cairo.
+    - cron: "0 10,22 * * *"
   workflow_dispatch:
 
 permissions:
