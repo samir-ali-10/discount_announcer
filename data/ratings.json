@@ -13,6 +13,34 @@
       "source": "Amazon EG",
       "product_url": "https://www.amazon.eg/",
       "image_url": "https://m.media-amazon.com/images/I/81ZyktLDlLL._AC_UL320_.jpg"
+    },
+    {
+      "product_id": "amazon:B08WJMG1D5",
+      "rating": "up",
+      "user_id": 5988863509,
+      "username": null,
+      "chat_id": "-1005789055935",
+      "message_id": 143,
+      "rated_at": "2026-11-29T18:56:27.586448+00:00",
+      "title": "Pampers Premium Care Taped Case, Size 3, 168 Diaper",
+      "category": "Home & Kitchen",
+      "source": "Amazon EG",
+      "product_url": "https://www.amazon.eg/Pampers-Premium-Care-Taped-Diaper/dp/B08WJMG1D5",
+      "image_url": "https://m.media-amazon.com/images/I/71EAWIlULXL.jpg"
+    },
+    {
+      "product_id": "amazon:B0FQFL2G9X",
+      "rating": "up",
+      "user_id": 5988863509,
+      "username": null,
+      "chat_id": "-1005789055935",
+      "message_id": 149,
+      "rated_at": "2026-11-29T18:56:17.179398+00:00",
+      "title": "Apple iPhone 17 Pro (256 GB) - Silver with Face ID | Tax Paid | 2 Years Official Warranty",
+      "category": "Grocery & Baby",
+      "source": "Amazon EG",
+      "product_url": "https://www.amazon.eg/Apple-iPhone-17-Pro-256/dp/B0FQFL2G9X",
+      "image_url": "https://m.media-amazon.com/images/I/61rK2UbzFTL.jpg"
     }
   ],
   "products": {
@@ -222,8 +250,9 @@
       "image_url": "https://m.media-amazon.com/images/I/71EAWIlULXL.jpg",
       "chat_id": "-1005789055935",
       "last_message_id": 143,
-      "up": 0,
-      "down": 0
+      "up": 1,
+      "down": 0,
+      "score": 1
     },
     "amazon:B07MB9DHT8": {
       "product_id": "amazon:B07MB9DHT8",
@@ -287,8 +316,9 @@
       "image_url": "https://m.media-amazon.com/images/I/61rK2UbzFTL.jpg",
       "chat_id": "-1005789055935",
       "last_message_id": 149,
-      "up": 0,
-      "down": 0
+      "up": 1,
+      "down": 0,
+      "score": 1
     },
     "amazon:B0GZCJP7D2": {
       "product_id": "amazon:B0GZCJP7D2",
