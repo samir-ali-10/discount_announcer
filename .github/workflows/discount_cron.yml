@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   announce:
@@ -31,9 +31,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: data/posted_ids.json
-          key: posted-ids-v1-${{ github.run_id }}
+          key: posted-ids-v2-${{ github.run_id }}
           restore-keys: |
-            posted-ids-v1-
+            posted-ids-v2-
 
       - name: Ensure data directory exists
         run: mkdir -p data
@@ -42,25 +42,27 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-          OPENROUTER_MODEL: google/gemma-4-31b-it:free
-          AI_CURATOR_ENABLED: "1"
           PYTHONPATH: src
         run: python -m discount_announcer
+
+      - name: Commit ratings metadata if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/ratings.json || true
+          if git diff --staged --quiet; then
+            echo "No ratings metadata changes"
+          else
+            git commit -m "chore: sync deal rating metadata"
+            git push
+          fi
 
       - name: Upload posted-ids artifact
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: posted-ids-${{ github.run_id }}
-          path: data/posted_ids.json
-          if-no-files-found: ignore
-
-      - name: Upload logs on failure
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: failure-context-${{ github.run_id }}
           path: |
             data/posted_ids.json
+            data/ratings.json
           if-no-files-found: ignore

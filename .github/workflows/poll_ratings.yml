@@ -1,0 +1,57 @@
+name: Poll Deal Ratings
+
+on:
+  schedule:
+    # Every 10 minutes — collects 👍/👎 button presses
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  poll:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Restore telegram offset cache
+        uses: actions/cache@v4
+        with:
+          path: data/telegram_offset.json
+          key: telegram-offset-v1-${{ github.run_id }}
+          restore-keys: |
+            telegram-offset-v1-
+
+      - name: Ensure data directory exists
+        run: mkdir -p data
+
+      - name: Poll Telegram rating callbacks
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          PYTHONPATH: src
+        run: python -m discount_announcer poll-ratings
+
+      - name: Commit ratings if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/ratings.json data/telegram_offset.json || true
+          if git diff --staged --quiet; then
+            echo "No rating changes to commit"
+          else
+            git commit -m "chore: update deal ratings"
+            git push
+          fi

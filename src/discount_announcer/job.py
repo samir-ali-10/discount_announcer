@@ -5,7 +5,6 @@ import sys
 import time
 from dataclasses import dataclass
 
-from discount_announcer.ai_curator import curate_all_categories
 from discount_announcer.categories import CATEGORY_ORDER, group_by_category
 from discount_announcer.collectors import collect_amazon_eg_deals, collect_noon_eg_deals
 from discount_announcer.config import Settings, get_settings
@@ -14,6 +13,7 @@ from discount_announcer.filters import exclude_womens_categories
 from discount_announcer.http_client import build_client
 from discount_announcer.models import ProductDeal, RankedDeal, SourceSite
 from discount_announcer.ranker import pick_top_n, rank_deals
+from discount_announcer.rating_store import RatingStore
 from discount_announcer.telegram_publisher import publish_category_picks, send_text_message
 
 logger = logging.getLogger(__name__)
@@ -71,7 +71,6 @@ def _fill_to_exact(
     Amazon/Noon pool (best remaining scores). Tries to keep both sources
     represented when leftovers exist.
     """
-    # Drop anything already claimed by an earlier category.
     selected = [
         item for item in picks if item.deal.product_id not in used_ids
     ][:top_n]
@@ -128,22 +127,16 @@ def select_category_winners(
     global_ranked = rank_deals(deals)
     winners: dict[str, list[RankedDeal]] = {}
 
-    # Pass 1: natural category matches.
-    # exclude_ids are a soft preference (avoid reposts when possible).
-    # reserved only prevents the same product appearing in two categories.
     tentative: dict[str, list[RankedDeal]] = {}
     reserved: set[str] = set()
     for category in CATEGORY_ORDER:
         bucket = grouped.get(category) or []
         ranked = rank_deals(bucket) if bucket else []
-        # Prefer not-recent deals, but still avoid IDs already reserved this run.
         picks = pick_top_n(
             ranked,
             n=top_n,
             exclude_ids=exclude_ids | reserved,
         )
-        # If soft exclude removed too much, pick_top_n already backfills.
-        # Still ensure we don't reuse IDs reserved earlier in this run.
         deduped = [p for p in picks if p.deal.product_id not in reserved]
         if len(deduped) < len(picks):
             deduped = _fill_to_exact(
@@ -155,8 +148,6 @@ def select_category_winners(
         tentative[category] = deduped
         reserved.update(item.deal.product_id for item in deduped)
 
-    # Pass 2: fill every category to exactly top_n from unused global deals.
-    # Do NOT carry exclude_ids here — reposts are allowed if needed for a full slate.
     used: set[str] = set()
     for category in CATEGORY_ORDER:
         natural = tentative.get(category) or []
@@ -189,38 +180,6 @@ def select_category_winners(
     return winners
 
 
-def _enforce_exact_counts(
-    curated: dict[str, list[RankedDeal]],
-    shortlists: dict[str, list[RankedDeal]],
-    *,
-    top_n: int,
-) -> dict[str, list[RankedDeal]]:
-    """After AI curation, guarantee top_n items per category when possible."""
-    enforced: dict[str, list[RankedDeal]] = {}
-    used: set[str] = set()
-    global_pool = [
-        item
-        for category in CATEGORY_ORDER
-        for item in (shortlists.get(category) or [])
-    ]
-    # Prefer higher rule scores when filling after AI.
-    global_pool.sort(key=lambda item: item.score, reverse=True)
-
-    for category in CATEGORY_ORDER:
-        picks = list(curated.get(category) or shortlists.get(category) or [])
-        # Drop duplicates already used by earlier categories.
-        unique: list[RankedDeal] = []
-        for item in picks:
-            if item.deal.product_id in used:
-                continue
-            unique.append(item)
-        filled = _fill_to_exact(unique, global_pool, top_n=top_n, used_ids=used)
-        if filled:
-            enforced[category] = filled
-            used.update(item.deal.product_id for item in filled)
-    return enforced
-
-
 def run_once(settings: Settings | None = None, *, notify_on_empty: bool = True) -> int:
     """
     Run one discount announcement cycle.
@@ -229,6 +188,7 @@ def run_once(settings: Settings | None = None, *, notify_on_empty: bool = True) 
     """
     settings = settings or get_settings()
     store = DedupeStore(settings.posted_ids_path, max_size=settings.dedupe_history_size)
+    rating_store = RatingStore(settings.ratings_path)
 
     collection = _collect_all(settings)
     filtered = exclude_womens_categories(collection.deals)
@@ -238,29 +198,14 @@ def run_once(settings: Settings | None = None, *, notify_on_empty: bool = True) 
         len(collection.deals),
     )
 
-    # Rule-based shortlist first (wider pool for the AI curator).
-    shortlists = select_category_winners(
+    winners = select_category_winners(
         filtered,
         exclude_ids=store.recent_ids(),
-        top_n=max(TOP_PER_CATEGORY, settings.ai_shortlist_size),
+        top_n=TOP_PER_CATEGORY,
     )
+    total_posts = sum(len(items) for items in winners.values())
 
     with build_client(timeout=settings.http_timeout) as client:
-        curated = curate_all_categories(
-            client,
-            shortlists,
-            top_n=TOP_PER_CATEGORY,
-            api_key=settings.openrouter_api_key,
-            model=settings.openrouter_model,
-            enabled=settings.ai_curator_enabled,
-        )
-        winners = _enforce_exact_counts(
-            curated,
-            shortlists,
-            top_n=TOP_PER_CATEGORY,
-        )
-        total_posts = sum(len(items) for items in winners.values())
-
         if total_posts == 0:
             message = (
                 "No reliable non-women's discounts found this cycle "
@@ -282,11 +227,10 @@ def run_once(settings: Settings | None = None, *, notify_on_empty: bool = True) 
                     logger.exception("Failed to send empty-cycle notice")
             return 1 if collection.errors else 0
 
-        ai_on = bool(settings.ai_curator_enabled and settings.openrouter_api_key)
         header = (
             f"Discount roundup: exactly {TOP_PER_CATEGORY} deals "
-            f"per category ({total_posts} products"
-            + (", AI-curated)" if ai_on else ")")
+            f"per category ({total_posts} products)\n"
+            f"Tap 👍 / 👎 on each deal to rate it."
         )
 
         try:
@@ -307,6 +251,7 @@ def run_once(settings: Settings | None = None, *, notify_on_empty: bool = True) 
                     chat_id=settings.telegram_chat_id,
                     category=category,
                     picks=picks,
+                    rating_store=rating_store,
                 )
                 posted_ids.extend(ids)
                 time.sleep(0.6)
@@ -318,10 +263,9 @@ def run_once(settings: Settings | None = None, *, notify_on_empty: bool = True) 
             store.remember(product_id)
 
         logger.info(
-            "Posted %s products across %s categories (ai_curator=%s)",
+            "Posted %s products across %s categories",
             len(posted_ids),
             len(winners),
-            ai_on,
         )
         if collection.errors:
             logger.warning("Completed with partial collector failures: %s", collection.errors)

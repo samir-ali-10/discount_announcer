@@ -1,12 +1,15 @@
 from __future__ import annotations
 
+import json
 import logging
 import time
 from html import escape
+from typing import Any
 
 import httpx
 
 from discount_announcer.models import RankedDeal
+from discount_announcer.rating_store import RatingStore
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +41,19 @@ def _post_telegram(
     return body
 
 
+def rating_keyboard(product_ref: str) -> str:
+    return json.dumps(
+        {
+            "inline_keyboard": [
+                [
+                    {"text": "👍", "callback_data": f"r:1:{product_ref}"},
+                    {"text": "👎", "callback_data": f"r:0:{product_ref}"},
+                ]
+            ]
+        }
+    )
+
+
 def format_caption(ranked: RankedDeal, *, category: str | None = None) -> str:
     deal = ranked.deal
     pct = int(round(ranked.discount_pct * 100))
@@ -46,19 +62,16 @@ def format_caption(ranked: RankedDeal, *, category: str | None = None) -> str:
     source = escape(deal.source.value)
     url = deal.product_url
     category_line = f"Category: <b>{escape(category)}</b>\n" if category else ""
-    blurb_line = ""
-    if ranked.blurb:
-        blurb_line = f"<i>{escape(ranked.blurb[:160])}</i>\n"
 
     return (
         f"{category_line}"
         f"<b>{title}</b>\n"
-        f"{blurb_line}"
         f"Source: <b>{source}</b>\n"
         f"Discount: {pct}% off · Save ~{savings} EGP\n"
         f"Now: {deal.current_price:,.0f} EGP "
         f"(was {deal.original_price:,.0f} EGP)\n"
-        f'<a href="{url}">Open product</a>'
+        f'<a href="{url}">Open product</a>\n'
+        f"Rate this deal:"
     )
 
 
@@ -70,15 +83,19 @@ def send_deal_photo(
     ranked: RankedDeal,
     category: str | None = None,
     disable_notification: bool = False,
+    product_ref: str | None = None,
 ) -> dict:
     caption = format_caption(ranked, category=category)
-    payload = {
+    payload: dict[str, Any] = {
         "chat_id": chat_id,
         "photo": ranked.deal.image_url,
         "caption": caption,
         "parse_mode": "HTML",
         "disable_notification": disable_notification,
     }
+    if product_ref:
+        payload["reply_markup"] = rating_keyboard(product_ref)
+
     logger.info(
         "Posting %s (%s) from %s",
         ranked.deal.product_id,
@@ -115,6 +132,25 @@ def send_text_message(
     )
 
 
+def answer_callback_query(
+    client: httpx.Client,
+    *,
+    bot_token: str,
+    callback_query_id: str,
+    text: str,
+) -> dict:
+    return _post_telegram(
+        client,
+        bot_token=bot_token,
+        method="answerCallbackQuery",
+        payload={
+            "callback_query_id": callback_query_id,
+            "text": text,
+            "show_alert": False,
+        },
+    )
+
+
 def publish_category_picks(
     client: httpx.Client,
     *,
@@ -122,6 +158,7 @@ def publish_category_picks(
     chat_id: str,
     category: str,
     picks: list[RankedDeal],
+    rating_store: RatingStore | None = None,
 ) -> list[str]:
     """Post a category header + up to 4 deal photos. Returns posted product IDs."""
     if not picks:
@@ -136,16 +173,40 @@ def publish_category_picks(
     )
     posted: list[str] = []
     for index, ranked in enumerate(picks):
-        send_deal_photo(
+        product_ref = None
+        if rating_store is not None:
+            product_ref = rating_store.register_product(
+                product_id=ranked.deal.product_id,
+                title=ranked.deal.title,
+                category=category,
+                source=ranked.deal.source.value,
+                product_url=ranked.deal.product_url,
+                image_url=ranked.deal.image_url,
+                chat_id=chat_id,
+            )
+        body = send_deal_photo(
             client,
             bot_token=bot_token,
             chat_id=chat_id,
             ranked=ranked,
             category=category,
             disable_notification=True,
+            product_ref=product_ref,
         )
+        if rating_store is not None:
+            message = (body.get("result") or {})
+            message_id = message.get("message_id")
+            rating_store.register_product(
+                product_id=ranked.deal.product_id,
+                title=ranked.deal.title,
+                category=category,
+                source=ranked.deal.source.value,
+                product_url=ranked.deal.product_url,
+                image_url=ranked.deal.image_url,
+                chat_id=chat_id,
+                message_id=int(message_id) if message_id is not None else None,
+            )
         posted.append(ranked.deal.product_id)
-        # Stay under Telegram flood limits on free runners.
         if index < len(picks) - 1:
             time.sleep(0.4)
     return posted
