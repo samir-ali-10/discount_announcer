@@ -20,11 +20,23 @@ CATEGORY_ORDER = [
 # First matching rule wins. Patterns are checked against title + category signals.
 _CATEGORY_RULES: list[tuple[str, re.Pattern[str]]] = [
     (
+        # Phone accessories must not land in Mobiles (checked before Mobiles).
+        "Electronics",
+        re.compile(
+            r"\b(screen\s?protector|tempered\s+glass|power\s?bank|"
+            r"(?:phone|mobile)\s+(?:charger|cable)|charging\s+cable|"
+            r"(?:phone|mobile|iphone|galaxy)(?:\s+[\w+]+){0,3}?\s+"
+            r"(?:case|cover|holder|stand|mount)|(?:case|cover|holder|stand|mount)\s+for\s+"
+            r"(?:iphone|samsung|galaxy|phone|mobile)|tablet|ipad)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
         "Mobiles",
         re.compile(
             r"\b(iphone|smartphone|smart\s?phone|mobile|cellphone|phones?|"
             r"galaxy\s*[as]\d+\w*|redmi|xiaomi|infinix|oppo|realme|huawei|"
-            r"honor|nokia|tablet|ipad)\b|"
+            r"honor|nokia)\b|"
             r"موبايل|هاتف|جوال",
             re.IGNORECASE,
         ),
@@ -102,8 +114,22 @@ def classify_deal(deal: ProductDeal) -> str:
     return "Other"
 
 
-def group_by_category(deals: list[ProductDeal]) -> dict[str, list[ProductDeal]]:
+DROP = "drop"
+
+
+def group_by_category(
+    deals: list[ProductDeal],
+    *,
+    overrides: dict[str, str] | None = None,
+) -> dict[str, list[ProductDeal]]:
+    """Group deals by category; `overrides` (product_id -> category/"drop") win over rules."""
+    overrides = overrides or {}
     grouped: dict[str, list[ProductDeal]] = defaultdict(list)
     for deal in deals:
-        grouped[classify_deal(deal)].append(deal)
+        category = overrides.get(deal.product_id) or classify_deal(deal)
+        if category == DROP:
+            continue
+        if category not in CATEGORY_ORDER:
+            category = classify_deal(deal)
+        grouped[category].append(deal)
     return dict(grouped)

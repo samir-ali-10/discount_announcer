@@ -6,6 +6,10 @@ on:
     - cron: "0 10,22 * * *"
   workflow_dispatch:
 
+concurrency:
+  group: discount-announcer
+  cancel-in-progress: false
+
 permissions:
   contents: write
 
@@ -13,6 +17,15 @@ jobs:
   announce:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    env:
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      OPENROUTER_MODEL: ${{ vars.OPENROUTER_MODEL }}
+      AI_CATEGORY_GUARD: ${{ vars.AI_CATEGORY_GUARD }}
+      PREFERENCE_AI_ENABLED: ${{ vars.PREFERENCE_AI_ENABLED }}
+      PREFS_MIN_VOTERS: ${{ vars.PREFS_MIN_VOTERS }}
+      PYTHONPATH: src
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -39,11 +52,23 @@ jobs:
         run: mkdir -p data
 
       - name: Run discount announcer
-        env:
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          PYTHONPATH: src
         run: python -m discount_announcer
+
+      - name: Commit preferences and category cache
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          for f in data/group_prefs.json data/category_cache.json; do
+            if [ -f "$f" ]; then git add "$f"; fi
+          done
+          if git diff --staged --quiet; then
+            echo "No preference/cache changes"
+          else
+            git commit -m "chore: update friend preferences and category cache"
+            git pull --rebase --autostash || true
+            git push
+          fi
 
       - name: Upload runtime artifact
         if: always()

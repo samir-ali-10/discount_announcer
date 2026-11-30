@@ -5,15 +5,25 @@ import sys
 import time
 from dataclasses import dataclass
 
+from discount_announcer.ai_client import make_ai_call
 from discount_announcer.categories import CATEGORY_ORDER, group_by_category
+from discount_announcer.category_guard import guard_categories
 from discount_announcer.collectors import collect_amazon_eg_deals, collect_noon_eg_deals
 from discount_announcer.config import Settings, get_settings
 from discount_announcer.dedupe import DedupeStore
 from discount_announcer.filters import exclude_womens_categories
+from discount_announcer.group_prefs import (
+    collect_updates,
+    compute_category_plan,
+    is_poll_due,
+    save_state,
+    send_preference_polls,
+)
 from discount_announcer.http_client import build_client
-from discount_announcer.models import ProductDeal, RankedDeal, SourceSite
+from discount_announcer.models import ProductDeal, RankedDeal
 from discount_announcer.ranker import pick_top_n, rank_deals
 from discount_announcer.telegram_publisher import publish_category_picks, send_text_message
+from discount_announcer.wishes import apply_wishes, resolve_wishes
 
 logger = logging.getLogger(__name__)
 
@@ -56,54 +66,14 @@ def _collect_all(settings: Settings) -> CollectionResult:
     return CollectionResult(deals=deals, errors=errors)
 
 
-def _fill_to_exact(
-    picks: list[RankedDeal],
-    pool: list[RankedDeal],
+def build_ranked_buckets(
+    deals: list[ProductDeal],
     *,
-    top_n: int,
-    used_ids: set[str],
-) -> list[RankedDeal]:
-    """
-    Ensure exactly top_n picks when the pool allows.
-
-    Prefers category matches already in `picks`, then fills from the global
-    Amazon/Noon pool (best remaining scores). Tries to keep both sources
-    represented when leftovers exist.
-    """
-    selected = [
-        item for item in picks if item.deal.product_id not in used_ids
-    ][:top_n]
-    selected_ids = {item.deal.product_id for item in selected} | set(used_ids)
-
-    leftovers = [
-        item
-        for item in pool
-        if item.deal.product_id not in selected_ids
-    ]
-
-    def take_from(source: SourceSite | None = None) -> RankedDeal | None:
-        for index, item in enumerate(leftovers):
-            if source is not None and item.deal.source != source:
-                continue
-            leftovers.pop(index)
-            return item
-        return None
-
-    while len(selected) < top_n and leftovers:
-        sources_present = {item.deal.source for item in selected}
-        preferred: SourceSite | None = None
-        if SourceSite.AMAZON_EG not in sources_present:
-            preferred = SourceSite.AMAZON_EG
-        elif SourceSite.NOON_EG not in sources_present:
-            preferred = SourceSite.NOON_EG
-
-        nxt = take_from(preferred) if preferred else None
-        if nxt is None:
-            nxt = leftovers.pop(0)
-        selected.append(nxt)
-        selected_ids.add(nxt.deal.product_id)
-
-    return selected[:top_n]
+    overrides: dict[str, str] | None = None,
+) -> dict[str, list[RankedDeal]]:
+    """Classify deals (rules + optional AI overrides) and rank each category on its own."""
+    grouped = group_by_category(deals, overrides=overrides)
+    return {category: rank_deals(bucket) for category, bucket in grouped.items() if bucket}
 
 
 def select_category_winners(
@@ -111,70 +81,36 @@ def select_category_winners(
     *,
     exclude_ids: set[str] | None = None,
     top_n: int = TOP_PER_CATEGORY,
+    categories: list[str] | None = None,
+    buckets: dict[str, list[RankedDeal]] | None = None,
 ) -> dict[str, list[RankedDeal]]:
     """
-    Build exactly top_n deals for every category when enough candidates exist.
+    Pick up to top_n deals per category, using only that category's own products.
 
-    Uses category matches first, then fills from the best remaining Amazon EG /
-    Noon EG deals so sparse categories still get 4 posts.
+    Sparse categories post fewer deals and empty ones are skipped, so a phone can
+    never be used to pad Home & Kitchen.
     """
     exclude_ids = set(exclude_ids or set())
-    if not deals:
-        return {}
+    categories = categories or list(CATEGORY_ORDER)
+    if buckets is None:
+        if not deals:
+            return {}
+        buckets = build_ranked_buckets(deals)
 
-    grouped = group_by_category(deals)
-    global_ranked = rank_deals(deals)
     winners: dict[str, list[RankedDeal]] = {}
-
-    tentative: dict[str, list[RankedDeal]] = {}
-    reserved: set[str] = set()
-    for category in CATEGORY_ORDER:
-        bucket = grouped.get(category) or []
-        ranked = rank_deals(bucket) if bucket else []
-        picks = pick_top_n(
-            ranked,
-            n=top_n,
-            exclude_ids=exclude_ids | reserved,
-        )
-        deduped = [p for p in picks if p.deal.product_id not in reserved]
-        if len(deduped) < len(picks):
-            deduped = _fill_to_exact(
-                deduped,
-                ranked,
-                top_n=top_n,
-                used_ids=reserved,
-            )
-        tentative[category] = deduped
-        reserved.update(item.deal.product_id for item in deduped)
-
     used: set[str] = set()
-    for category in CATEGORY_ORDER:
-        natural = tentative.get(category) or []
-        filled = _fill_to_exact(
-            natural,
-            global_ranked,
-            top_n=top_n,
-            used_ids=used,
-        )
-        if not filled:
-            logger.warning("No deals available to fill category %s", category)
+    for category in categories:
+        candidates = [
+            item for item in buckets.get(category) or [] if item.deal.product_id not in used
+        ]
+        picks = pick_top_n(candidates, n=top_n, exclude_ids=exclude_ids)
+        if not picks:
+            logger.info("Skipping category %s: no matching deals", category)
             continue
-        if len(filled) < top_n:
-            logger.warning(
-                "Category %s only reached %s/%s deals",
-                category,
-                len(filled),
-                top_n,
-            )
-        winners[category] = filled
-        used.update(item.deal.product_id for item in filled)
-        logger.info(
-            "Category %s ready with %s deals (%s natural, %s filled)",
-            category,
-            len(filled),
-            len(natural),
-            max(0, len(filled) - len(natural)),
-        )
+        if len(picks) < top_n:
+            logger.info("Category %s has only %s/%s matching deals", category, len(picks), top_n)
+        winners[category] = picks
+        used.update(item.deal.product_id for item in picks)
 
     return winners
 
@@ -196,10 +132,47 @@ def run_once(settings: Settings | None = None, *, notify_on_empty: bool = True) 
         len(collection.deals),
     )
 
+    recent_ids = store.recent_ids()
+    with build_client(timeout=settings.http_timeout) as client:
+        prefs_state = collect_updates(
+            client,
+            bot_token=settings.telegram_bot_token,
+            chat_id=settings.telegram_chat_id,
+            state_path=settings.group_prefs_path,
+        )
+        plan = compute_category_plan(prefs_state, min_voters=settings.prefs_min_voters)
+        ai_call = make_ai_call(
+            client,
+            api_key=settings.openrouter_api_key,
+            model=settings.openrouter_model,
+        )
+
+        buckets = build_ranked_buckets(filtered)
+        if settings.ai_category_guard:
+            overrides = guard_categories(
+                buckets,
+                ai_call=ai_call,
+                cache_path=settings.category_cache_path,
+                exclude_ids=recent_ids,
+            )
+            if overrides:
+                buckets = build_ranked_buckets(filtered, overrides=overrides)
+
+        wishes = resolve_wishes(
+            prefs_state,
+            ai_call=ai_call,
+            enabled=settings.preference_ai_enabled,
+        )
+        if settings.preference_ai_enabled:
+            save_state(settings.group_prefs_path, prefs_state)
+        buckets = apply_wishes(buckets, wishes)
+
     winners = select_category_winners(
         filtered,
-        exclude_ids=store.recent_ids(),
+        exclude_ids=recent_ids,
         top_n=TOP_PER_CATEGORY,
+        categories=plan.order,
+        buckets=buckets,
     )
     total_posts = sum(len(items) for items in winners.values())
 
@@ -226,9 +199,11 @@ def run_once(settings: Settings | None = None, *, notify_on_empty: bool = True) 
             return 1 if collection.errors else 0
 
         header = (
-            f"Discount roundup: exactly {TOP_PER_CATEGORY} deals "
+            f"Discount roundup: up to {TOP_PER_CATEGORY} deals "
             f"per category ({total_posts} products)"
         )
+        if plan.summary_line():
+            header += f"\n{plan.summary_line()}"
 
         posted_ids: list[str] = []
         try:
@@ -238,7 +213,7 @@ def run_once(settings: Settings | None = None, *, notify_on_empty: bool = True) 
                 chat_id=settings.telegram_chat_id,
                 text=header,
             )
-            for category in CATEGORY_ORDER:
+            for category in plan.order:
                 picks = winners.get(category) or []
                 if not picks:
                     continue
@@ -275,6 +250,36 @@ def run_once(settings: Settings | None = None, *, notify_on_empty: bool = True) 
     return 0
 
 
+def send_pref_poll(
+    settings: Settings | None = None,
+    *,
+    if_due: bool = False,
+    reset_votes: bool = False,
+) -> int:
+    settings = settings or get_settings()
+    with build_client(timeout=settings.http_timeout) as client:
+        # Record pending answers first so nothing is lost before the new polls.
+        state = collect_updates(
+            client,
+            bot_token=settings.telegram_bot_token,
+            chat_id=settings.telegram_chat_id,
+            state_path=settings.group_prefs_path,
+        )
+        if if_due and not is_poll_due(state, interval_hours=settings.pref_poll_interval_hours):
+            logger.info(
+                "Preference poll not due yet (every %sh)", settings.pref_poll_interval_hours
+            )
+            return 0
+        send_preference_polls(
+            client,
+            bot_token=settings.telegram_bot_token,
+            chat_id=settings.telegram_chat_id,
+            state_path=settings.group_prefs_path,
+            reset_votes=reset_votes,
+        )
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(
         level=logging.INFO,
@@ -282,5 +287,7 @@ def main(argv: list[str] | None = None) -> int:
         stream=sys.stdout,
     )
     argv = argv if argv is not None else sys.argv[1:]
+    if argv and argv[0] == "send-pref-poll":
+        return send_pref_poll(if_due="--if-due" in argv, reset_votes="--reset" in argv)
     notify_on_empty = "--silent-empty" not in argv
     return run_once(notify_on_empty=notify_on_empty)

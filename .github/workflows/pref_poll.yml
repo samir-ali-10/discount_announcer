@@ -1,0 +1,64 @@
+name: Friends Category Poll
+
+on:
+  schedule:
+    # Checked daily at 11:00 Cairo (09:00 UTC); the poll is only posted when
+    # PREF_POLL_INTERVAL_HOURS (default 48) have passed since the last one.
+    - cron: "0 9 * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Send now even if the interval has not passed"
+        type: boolean
+        default: false
+
+concurrency:
+  group: discount-announcer
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  poll:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      PREF_POLL_INTERVAL_HOURS: ${{ vars.PREF_POLL_INTERVAL_HOURS }}
+      PYTHONPATH: src
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Send poll if due
+        run: |
+          if [ "${{ github.event.inputs.force }}" = "true" ]; then
+            python -m discount_announcer send-pref-poll
+          else
+            python -m discount_announcer send-pref-poll --if-due
+          fi
+
+      - name: Commit preferences
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          if [ -f data/group_prefs.json ]; then git add data/group_prefs.json; fi
+          if git diff --staged --quiet; then
+            echo "No preference changes"
+          else
+            git commit -m "chore: update friend preferences"
+            git pull --rebase --autostash || true
+            git push
+          fi

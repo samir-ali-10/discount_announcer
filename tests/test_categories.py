@@ -32,7 +32,7 @@ def test_classify_common_categories():
     )
 
 
-def test_select_exactly_four_per_category_with_fill():
+def test_categories_never_receive_other_categories_products():
     deals = [
         _deal("m1", "iPhone 17 Pro", 900, 1000),
         _deal("m2", "Samsung Galaxy phone", 700, 1000),
@@ -41,7 +41,6 @@ def test_select_exactly_four_per_category_with_fill():
         _deal("m5", "Nokia smartphone", 300, 600),
         _deal("t1", "LG OLED TV 55", 10000, 20000),
         _deal("t2", "Sony soundbar speaker", 2000, 4000),
-        # Extra pool so sparse categories can be filled to 4.
         *[
             _deal(
                 f"extra{i}",
@@ -50,16 +49,36 @@ def test_select_exactly_four_per_category_with_fill():
                 300 + i,
                 source=SourceSite.NOON_EG if i % 2 else SourceSite.AMAZON_EG,
             )
-            for i in range(40)
+            for i in range(10)
         ],
     ]
     winners = select_category_winners(deals, top_n=4)
-    assert set(winners.keys()) == set(CATEGORY_ORDER)
+    assert len(winners["Mobiles"]) == 4
+    assert all(p.deal.product_id.startswith("m") for p in winners["Mobiles"])
+    assert {p.deal.product_id for p in winners["Electronics"]} == {"t1", "t2"}
+    assert all(p.deal.product_id.startswith("extra") for p in winners["Other"])
+    assert "Home & Kitchen" not in winners
     for category, picks in winners.items():
-        assert len(picks) == 4, category
-    # All posted IDs across categories are unique.
+        for item in picks:
+            assert classify_deal(item.deal) == category
     ids = [item.deal.product_id for picks in winners.values() for item in picks]
     assert len(ids) == len(set(ids))
+
+
+def test_phone_accessories_are_not_mobiles():
+    assert classify_deal(_deal("c1", "iPhone 15 case clear", 100, 200)) == "Electronics"
+    assert classify_deal(_deal("c2", "Anker power bank 20000mAh", 100, 200)) == "Electronics"
+    assert classify_deal(_deal("c3", "Samsung Galaxy Tab tablet", 100, 200)) == "Electronics"
+
+
+def test_overrides_move_or_drop_products():
+    deals = [
+        _deal("x1", "Nespresso coffee machine phone app", 100, 200),
+        _deal("x2", "Samsung Galaxy A15", 100, 200),
+    ]
+    grouped = group_by_category(deals, overrides={"x1": "Home & Kitchen", "x2": "drop"})
+    assert [d.product_id for d in grouped["Home & Kitchen"]] == ["x1"]
+    assert "Mobiles" not in grouped
 
 
 def test_group_by_category_keys():
