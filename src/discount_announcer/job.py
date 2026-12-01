@@ -27,7 +27,7 @@ from discount_announcer.wishes import apply_wishes, resolve_wishes
 
 logger = logging.getLogger(__name__)
 
-TOP_PER_CATEGORY = 4
+DEFAULT_TOP_PER_CATEGORY = 6
 
 
 @dataclass
@@ -80,7 +80,7 @@ def select_category_winners(
     deals: list[ProductDeal],
     *,
     exclude_ids: set[str] | None = None,
-    top_n: int = TOP_PER_CATEGORY,
+    top_n: int = DEFAULT_TOP_PER_CATEGORY,
     categories: list[str] | None = None,
     buckets: dict[str, list[RankedDeal]] | None = None,
 ) -> dict[str, list[RankedDeal]]:
@@ -147,6 +147,8 @@ def run_once(settings: Settings | None = None, *, notify_on_empty: bool = True) 
             model=settings.openrouter_model,
         )
 
+        top_n = settings.top_per_category
+        shortlist_size = max(top_n + 2, 8)
         buckets = build_ranked_buckets(filtered)
         if settings.ai_category_guard:
             overrides = guard_categories(
@@ -154,6 +156,7 @@ def run_once(settings: Settings | None = None, *, notify_on_empty: bool = True) 
                 ai_call=ai_call,
                 cache_path=settings.category_cache_path,
                 exclude_ids=recent_ids,
+                shortlist_size=shortlist_size,
             )
             if overrides:
                 buckets = build_ranked_buckets(filtered, overrides=overrides)
@@ -167,10 +170,11 @@ def run_once(settings: Settings | None = None, *, notify_on_empty: bool = True) 
             save_state(settings.group_prefs_path, prefs_state)
         buckets = apply_wishes(buckets, wishes)
 
+    top_n = settings.top_per_category
     winners = select_category_winners(
         filtered,
         exclude_ids=recent_ids,
-        top_n=TOP_PER_CATEGORY,
+        top_n=top_n,
         categories=plan.order,
         buckets=buckets,
     )
@@ -199,7 +203,7 @@ def run_once(settings: Settings | None = None, *, notify_on_empty: bool = True) 
             return 1 if collection.errors else 0
 
         header = (
-            f"Discount roundup: up to {TOP_PER_CATEGORY} deals "
+            f"Discount roundup: up to {top_n} deals "
             f"per category ({total_posts} products)"
         )
         if plan.summary_line():
@@ -226,7 +230,7 @@ def run_once(settings: Settings | None = None, *, notify_on_empty: bool = True) 
                 )
                 posted_ids.extend(ids)
                 # Stay under Telegram group flood limits (~20 msg/min).
-                time.sleep(1.2)
+                time.sleep(1.8)
         except Exception:
             logger.exception("Failed while posting category deals to Telegram")
             if not posted_ids:

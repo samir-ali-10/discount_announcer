@@ -46,6 +46,8 @@ class Settings:
         self.dedupe_history_size = int(_env("DEDUPE_HISTORY_SIZE", "120"))
         self.prefs_min_voters = int(_env("PREFS_MIN_VOTERS", "3"))
         self.pref_poll_interval_hours = float(_env("PREF_POLL_INTERVAL_HOURS", "48"))
+        # Deals posted per category (thin categories may still post fewer).
+        self.top_per_category = max(1, min(12, int(_env("TOP_PER_CATEGORY", "6"))))
 
         # Free AI only (OpenRouter ":free" models). Without a key everything stays rule-based.
         self.openrouter_api_key = (os.getenv("OPENROUTER_API_KEY") or "").strip() or None

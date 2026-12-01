@@ -34,11 +34,7 @@ def test_classify_common_categories():
 
 def test_categories_never_receive_other_categories_products():
     deals = [
-        _deal("m1", "iPhone 17 Pro", 900, 1000),
-        _deal("m2", "Samsung Galaxy phone", 700, 1000),
-        _deal("m3", "Xiaomi Redmi smartphone", 500, 900),
-        _deal("m4", "Honor mobile 5G", 400, 800),
-        _deal("m5", "Nokia smartphone", 300, 600),
+        *[_deal(f"m{i}", f"Samsung Galaxy A{i} smartphone", 900 - i * 50, 1000) for i in range(1, 8)],
         _deal("t1", "LG OLED TV 55", 10000, 20000),
         _deal("t2", "Sony soundbar speaker", 2000, 4000),
         *[
@@ -52,13 +48,14 @@ def test_categories_never_receive_other_categories_products():
             for i in range(10)
         ],
     ]
-    winners = select_category_winners(deals, top_n=4)
-    assert len(winners["Mobiles"]) == 4
+    winners = select_category_winners(deals, top_n=6)
+    assert len(winners["Mobiles"]) == 6
     assert all(p.deal.product_id.startswith("m") for p in winners["Mobiles"])
     assert {p.deal.product_id for p in winners["Electronics"]} == {"t1", "t2"}
     assert all(p.deal.product_id.startswith("extra") for p in winners["Other"])
     assert "Home & Kitchen" not in winners
     for category, picks in winners.items():
+        assert len(picks) <= 6
         for item in picks:
             assert classify_deal(item.deal) == category
     ids = [item.deal.product_id for picks in winners.values() for item in picks]

@@ -192,5 +192,5 @@ def publish_category_picks(
                 exc,
             )
         if index < len(picks) - 1:
-            time.sleep(1.0)
+            time.sleep(1.4)
     return posted

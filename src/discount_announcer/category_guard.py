@@ -11,7 +11,8 @@ from discount_announcer.ranker import pick_top_n
 
 logger = logging.getLogger(__name__)
 
-SHORTLIST_PER_CATEGORY = 6
+# Default shortlist when callers do not pass top_n+2 (job passes max(top_n+2, 8)).
+SHORTLIST_PER_CATEGORY = 8
 TITLE_CHARS = 70
 MAX_OUTPUT_TOKENS = 300
 MAX_CACHE_ENTRIES = 3000

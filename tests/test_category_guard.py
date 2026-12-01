@@ -83,10 +83,10 @@ def test_guard_ignores_invalid_categories_and_drops(tmp_path: Path):
 
 
 def test_winners_never_cross_categories():
-    deals = [_deal(f"m{i}", f"Samsung Galaxy A{i} smartphone") for i in range(6)]
+    deals = [_deal(f"m{i}", f"Samsung Galaxy A{i} smartphone") for i in range(8)]
     deals.append(_deal("k1", "Stainless kitchen pan"))
-    winners = select_category_winners(deals, top_n=4)
-    assert len(winners["Mobiles"]) == 4
+    winners = select_category_winners(deals, top_n=6)
+    assert len(winners["Mobiles"]) == 6
     assert [p.deal.product_id for p in winners["Home & Kitchen"]] == ["k1"]
 
 

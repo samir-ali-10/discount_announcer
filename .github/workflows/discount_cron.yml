@@ -25,6 +25,7 @@ jobs:
       AI_CATEGORY_GUARD: ${{ vars.AI_CATEGORY_GUARD }}
       PREFERENCE_AI_ENABLED: ${{ vars.PREFERENCE_AI_ENABLED }}
       PREFS_MIN_VOTERS: ${{ vars.PREFS_MIN_VOTERS }}
+      TOP_PER_CATEGORY: ${{ vars.TOP_PER_CATEGORY }}
       PYTHONPATH: src
     steps:
       - name: Checkout
