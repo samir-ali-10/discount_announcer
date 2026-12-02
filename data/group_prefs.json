@@ -1,5 +1,5 @@
 {
-  "offset": 356304697,
+  "offset": 356304699,
   "polls": {
     "5800933634869298088": {
       "kind": "like",
@@ -30,7 +30,20 @@
       "sent_at": "2026-12-02T06:28:08.280577+00:00"
     }
   },
-  "votes": {},
+  "votes": {
+    "5988863509": {
+      "like": [],
+      "dislike": [
+        "Mobiles",
+        "Electronics",
+        "Home Appliances",
+        "Home & Kitchen",
+        "Fashion",
+        "Sports"
+      ],
+      "updated_at": "2026-12-02T07:42:16.213959+00:00"
+    }
+  },
   "wishes": {},
   "wish_cache": {}
 }
