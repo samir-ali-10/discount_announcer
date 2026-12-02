@@ -1,6 +1,35 @@
 {
   "offset": 356304697,
-  "polls": {},
+  "polls": {
+    "5800933634869298088": {
+      "kind": "like",
+      "options": [
+        "Mobiles",
+        "Electronics",
+        "Home Appliances",
+        "Home & Kitchen",
+        "Grocery & Baby",
+        "Fashion",
+        "Sports",
+        "Other"
+      ],
+      "sent_at": "2026-12-02T06:28:08.141067+00:00"
+    },
+    "5800933634869298089": {
+      "kind": "dislike",
+      "options": [
+        "Mobiles",
+        "Electronics",
+        "Home Appliances",
+        "Home & Kitchen",
+        "Grocery & Baby",
+        "Fashion",
+        "Sports",
+        "Other"
+      ],
+      "sent_at": "2026-12-02T06:28:08.280577+00:00"
+    }
+  },
   "votes": {},
   "wishes": {},
   "wish_cache": {}
