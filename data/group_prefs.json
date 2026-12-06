@@ -56,6 +56,34 @@
         "Other"
       ],
       "sent_at": "2026-12-04T17:39:35.177913+00:00"
+    },
+    "5814210675861357877": {
+      "kind": "like",
+      "options": [
+        "Mobiles",
+        "Electronics",
+        "Home Appliances",
+        "Home & Kitchen",
+        "Grocery & Baby",
+        "Fashion",
+        "Sports",
+        "Other"
+      ],
+      "sent_at": "2026-12-06T17:37:04.266005+00:00"
+    },
+    "5814210675861357878": {
+      "kind": "dislike",
+      "options": [
+        "Mobiles",
+        "Electronics",
+        "Home Appliances",
+        "Home & Kitchen",
+        "Grocery & Baby",
+        "Fashion",
+        "Sports",
+        "Other"
+      ],
+      "sent_at": "2026-12-06T17:37:04.516875+00:00"
     }
   },
   "votes": {
