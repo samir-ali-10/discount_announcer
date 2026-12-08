@@ -1,5 +1,5 @@
 {
-  "offset": 356304705,
+  "offset": 356304707,
   "polls": {
     "5807602456359601049": {
       "kind": "like",
@@ -96,13 +96,11 @@
         "Sports"
       ],
       "dislike": [
-        "Mobiles",
-        "Electronics",
-        "Home Appliances",
-        "Fashion",
-        "Sports"
+        "Home & Kitchen",
+        "Grocery & Baby",
+        "Other"
       ],
-      "updated_at": "2026-12-07T22:25:09.053520+00:00"
+      "updated_at": "2026-12-08T21:50:37.741719+00:00"
     },
     "5128908869": {
       "like": [],
