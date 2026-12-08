@@ -1,34 +1,6 @@
 {
   "offset": 356304705,
   "polls": {
-    "5800933634869298088": {
-      "kind": "like",
-      "options": [
-        "Mobiles",
-        "Electronics",
-        "Home Appliances",
-        "Home & Kitchen",
-        "Grocery & Baby",
-        "Fashion",
-        "Sports",
-        "Other"
-      ],
-      "sent_at": "2026-12-02T06:28:08.141067+00:00"
-    },
-    "5800933634869298089": {
-      "kind": "dislike",
-      "options": [
-        "Mobiles",
-        "Electronics",
-        "Home Appliances",
-        "Home & Kitchen",
-        "Grocery & Baby",
-        "Fashion",
-        "Sports",
-        "Other"
-      ],
-      "sent_at": "2026-12-02T06:28:08.280577+00:00"
-    },
     "5807602456359601049": {
       "kind": "like",
       "options": [
@@ -84,6 +56,34 @@
         "Other"
       ],
       "sent_at": "2026-12-06T17:37:04.516875+00:00"
+    },
+    "5819064384042829613": {
+      "kind": "like",
+      "options": [
+        "Mobiles",
+        "Electronics",
+        "Home Appliances",
+        "Home & Kitchen",
+        "Grocery & Baby",
+        "Fashion",
+        "Sports",
+        "Other"
+      ],
+      "sent_at": "2026-12-08T21:05:29.195005+00:00"
+    },
+    "5819064384042829614": {
+      "kind": "dislike",
+      "options": [
+        "Mobiles",
+        "Electronics",
+        "Home Appliances",
+        "Home & Kitchen",
+        "Grocery & Baby",
+        "Fashion",
+        "Sports",
+        "Other"
+      ],
+      "sent_at": "2026-12-08T21:05:29.416932+00:00"
     }
   },
   "votes": {
